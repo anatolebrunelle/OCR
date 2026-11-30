@@ -13,7 +13,8 @@ GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
 OCR_OBJ = src/ocr.o src/preprocessing.o src/split.o src/grid.o src/solver.o \
           src/detect_char_lib.o src/cut_lib.o
 
-all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo
+all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo dataset-gen
+
 app: src/app.c src/preprocessing.c $(HEADERS)
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ src/app.c src/preprocessing.c $(GTK_LIBS) $(LDLIBS)
 ocr: $(OCR_OBJ)
@@ -48,8 +49,13 @@ cut-demo: src/cut.c
 letter-demo: src/letter_demo.c src/letter_prep.c $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ src/letter_demo.c src/letter_prep.c $(LDLIBS)
 
+dataset-gen: src/dataset_gen.c src/dataset.c src/letter_prep.c $(HEADERS)
+	$(CC) $(CFLAGS) $(shell pkg-config --cflags SDL2_ttf) -o $@ \
+		src/dataset_gen.c src/dataset.c src/letter_prep.c $(LDLIBS) \
+		$(shell pkg-config --libs SDL2_ttf)
+
 clean:
-	rm -f ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo
+	rm -f ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo dataset-gen
 	rm -f src/*.o
 	rm -rf out/
 
