@@ -13,14 +13,31 @@ GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
 OCR_OBJ = src/ocr.o src/preprocessing.o src/split.o src/grid.o src/solver.o \
           src/detect_char_lib.o src/cut_lib.o
 
-all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo dataset-gen train predict
+TTF_CFLAGS = $(shell pkg-config --cflags SDL2_ttf)
+TTF_LIBS   = $(shell pkg-config --libs SDL2_ttf)
 
+all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo \
+     letter-demo dataset-gen train predict
 app: src/app.c src/preprocessing.c $(HEADERS)
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ src/app.c src/preprocessing.c $(GTK_LIBS) $(LDLIBS)
 ocr: $(OCR_OBJ)
 	$(CC) $(CFLAGS) -o $@ $(OCR_OBJ) $(LDLIBS)
-xor-demo: src/xor.c src/nn.c
-	$(CC) $(CFLAGS) -o $@ $< -lm
+xor-demo: src/xor.c src/nn.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/xor.c src/nn.c -lm
+
+letter-demo: src/letter_demo.c src/letter_prep.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/letter_demo.c src/letter_prep.c $(LDLIBS)
+
+dataset-gen: src/dataset_gen.c src/dataset.c src/letter_prep.c $(HEADERS)
+	$(CC) $(CFLAGS) $(TTF_CFLAGS) -o $@ src/dataset_gen.c src/dataset.c \
+	    src/letter_prep.c $(LDLIBS) $(TTF_LIBS)
+
+train: src/train.c src/nn.c src/dataset.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/train.c src/nn.c src/dataset.c -lm
+
+predict: src/predict.c src/nn.c src/dataset.c src/letter_prep.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/predict.c src/nn.c src/dataset.c \
+	    src/letter_prep.c $(LDLIBS)
 src/%.o: src/%.c $(HEADERS)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
@@ -46,23 +63,9 @@ detect-demo: src/detect_char.c
 cut-demo: src/cut.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
-letter-demo: src/letter_demo.c src/letter_prep.c $(HEADERS)
-	$(CC) $(CFLAGS) -o $@ src/letter_demo.c src/letter_prep.c $(LDLIBS)
-
-dataset-gen: src/dataset_gen.c src/dataset.c src/letter_prep.c $(HEADERS)
-	$(CC) $(CFLAGS) $(shell pkg-config --cflags SDL2_ttf) -o $@ \
-		src/dataset_gen.c src/dataset.c src/letter_prep.c $(LDLIBS) \
-		$(shell pkg-config --libs SDL2_ttf)
-
-train: src/train.c src/nn.c src/dataset.c $(HEADERS)
-	$(CC) $(CFLAGS) -o $@ src/train.c src/nn.c src/dataset.c -lm
-
-predict: src/predict.c src/nn.c src/dataset.c src/letter_prep.c $(HEADERS)
-	$(CC) $(CFLAGS) -o $@ src/predict.c src/nn.c src/dataset.c \
-		src/letter_prep.c $(LDLIBS)
-
 clean:
-	rm -f ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo dataset-gen train predict
+	rm -f ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo
+	rm -f letter-demo dataset-gen train predict
 	rm -f src/*.o
 	rm -rf out/
 
