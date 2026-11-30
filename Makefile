@@ -18,7 +18,7 @@ app: src/app.c src/preprocessing.c $(HEADERS)
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ src/app.c src/preprocessing.c $(GTK_LIBS) $(LDLIBS)
 ocr: $(OCR_OBJ)
 	$(CC) $(CFLAGS) -o $@ $(OCR_OBJ) $(LDLIBS)
-xor-demo: src/xor.c
+xor-demo: src/xor.c src/nn.c
 	$(CC) $(CFLAGS) -o $@ $< -lm
 src/%.o: src/%.c $(HEADERS)
 	$(CC) $(CFLAGS) -c -o $@ $<

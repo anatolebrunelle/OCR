@@ -1,83 +1,37 @@
-#include <math.h>
 #include <stdio.h>
 
-double sigmoid(double value)
-{
-    return 1.0 / (1.0 + exp(-value));
-}
+#include "nn.h"
 
+/*
+** Proof of concept: learns XNOR = (NOT A AND NOT B) OR (A AND B)
+** with the generic network of nn.c (2 inputs, 4 hidden, 2 classes).
+** Class 1 means "true", class 0 means "false".
+*/
 int main(void)
 {
-    double inputs[4][2] = {
-        {0, 0}, {0, 1}, {1, 0}, {1, 1}
-    };
-    double expected[4] = {1, 0, 0, 1};
+    const double inputs[4][2] = { { 0, 0 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
+    const int expected[4] = { 1, 0, 0, 1 };
+    Net *net = nn_create(2, 4, 2, 42);
 
-    double hidden_weights[2][2] = {
-        {0.5, -0.4}, {-0.3, 0.6}
-    };
-    double hidden_bias[2] = {0.1, -0.2};
-    double output_weights[2] = {0.7, -0.5};
-    double output_bias = 0.1;
-    double learning_rate = 0.8;
-
-    for (int epoch = 0; epoch < 30000; epoch++)
+    if (net == NULL)
+        return 1;
+    for (int epoch = 0; epoch < 10000; epoch++)
     {
         for (int i = 0; i < 4; i++)
         {
-            double hidden[2];
-            for (int j = 0; j < 2; j++)
-            {
-                double sum = hidden_bias[j];
-                for (int k = 0; k < 2; k++)
-                    sum += inputs[i][k] * hidden_weights[j][k];
-                hidden[j] = sigmoid(sum);
-            }
+            double target[2] = { 0, 0 };
 
-            double sum = output_bias;
-            for (int j = 0; j < 2; j++)
-                sum += hidden[j] * output_weights[j];
-            double output = sigmoid(sum);
-
-            double output_delta = (expected[i] - output)
-                                  * output * (1.0 - output);
-            double hidden_delta[2];
-            for (int j = 0; j < 2; j++)
-                hidden_delta[j] = output_delta * output_weights[j]
-                                  * hidden[j] * (1.0 - hidden[j]);
-
-            for (int j = 0; j < 2; j++)
-                output_weights[j] += learning_rate * output_delta * hidden[j];
-            output_bias += learning_rate * output_delta;
-
-            for (int j = 0; j < 2; j++)
-            {
-                for (int k = 0; k < 2; k++)
-                    hidden_weights[j][k] += learning_rate * hidden_delta[j]
-                                            * inputs[i][k];
-                hidden_bias[j] += learning_rate * hidden_delta[j];
-            }
+            target[expected[i]] = 1;
+            nn_train_step(net, inputs[i], target, 0.5);
         }
     }
-
     for (int i = 0; i < 4; i++)
     {
-        double hidden[2];
-        for (int j = 0; j < 2; j++)
-        {
-            double sum = hidden_bias[j];
-            for (int k = 0; k < 2; k++)
-                sum += inputs[i][k] * hidden_weights[j][k];
-            hidden[j] = sigmoid(sum);
-       }
+        const double *out = nn_forward(net, inputs[i]);
 
-        double sum = output_bias;
-        for (int j = 0; j < 2; j++)
-            sum += hidden[j] * output_weights[j];
-
-        printf("%.0f XNOR %.0f = %.4f (expected %.0f)\n",
-               inputs[i][0], inputs[i][1], sigmoid(sum), expected[i]);
+        printf("%.0f XNOR %.0f = %.4f (expected %d)\n", inputs[i][0],
+               inputs[i][1], out[1], expected[i]);
     }
-
+    nn_free(net);
     return 0;
 }
