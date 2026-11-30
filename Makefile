@@ -13,7 +13,7 @@ GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
 OCR_OBJ = src/ocr.o src/preprocessing.o src/split.o src/grid.o src/solver.o \
           src/detect_char_lib.o src/cut_lib.o
 
-all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo dataset-gen
+all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo dataset-gen train predict
 
 app: src/app.c src/preprocessing.c $(HEADERS)
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ src/app.c src/preprocessing.c $(GTK_LIBS) $(LDLIBS)
@@ -54,8 +54,15 @@ dataset-gen: src/dataset_gen.c src/dataset.c src/letter_prep.c $(HEADERS)
 		src/dataset_gen.c src/dataset.c src/letter_prep.c $(LDLIBS) \
 		$(shell pkg-config --libs SDL2_ttf)
 
+train: src/train.c src/nn.c src/dataset.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/train.c src/nn.c src/dataset.c -lm
+
+predict: src/predict.c src/nn.c src/dataset.c src/letter_prep.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/predict.c src/nn.c src/dataset.c \
+		src/letter_prep.c $(LDLIBS)
+
 clean:
-	rm -f ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo dataset-gen
+	rm -f ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo dataset-gen train predict
 	rm -f src/*.o
 	rm -rf out/
 

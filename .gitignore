@@ -4,6 +4,7 @@
 *.a
 *.so
 *.out
+*.bin
 solver
 test
 a.out
@@ -15,6 +16,7 @@ cut-demo
 xor-demo
 app
 letter-demo
+predict
 # sorties de detect_char / cut dans le dossier courant
 /to_cut.png
 /letter/
