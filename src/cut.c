@@ -118,22 +118,26 @@ struct rect inn(const SDL_Surface *s, struct rect r)
     return in;
 }
 
-int scan(SDL_Surface *s)
+/* A letter found in the image and the text line it belongs to. */
+struct found
 {
-    unsigned char *seen;
-    int *stk;
-    int n = 0;
-    int ret = 0;
-    int x;
-    int y;
+    struct rect r;
+    int line;
+};
 
-    seen = calloc((size_t)s->w * (size_t)s->h, 1);
-    stk = malloc((size_t)s->w * (size_t)s->h * sizeof(int));
-    if (seen == NULL || stk == NULL)
-        ret = -1;
-    for (y = 0; ret == 0 && y < s->h; y++)
+/* Flood fills the frames and stores their inner rectangles. */
+static int collect(SDL_Surface *s, struct found **list, int *count)
+{
+    unsigned char *seen = calloc((size_t)s->w * (size_t)s->h, 1);
+    int *stk = malloc((size_t)s->w * (size_t)s->h * sizeof(int));
+    int size = 0;
+    int ret = seen != NULL && stk != NULL ? 0 : -1;
+
+    *list = NULL;
+    *count = 0;
+    for (int y = 0; ret == 0 && y < s->h; y++)
     {
-        for (x = 0; ret == 0 && x < s->w; x++)
+        for (int x = 0; ret == 0 && x < s->w; x++)
         {
             struct rect r; /* r = rectangle found */
 
@@ -141,12 +145,122 @@ int scan(SDL_Surface *s)
                 continue;
             r = fl(s, seen, stk, x, y);
             mark(s, seen, r);
-            n++;
-            ret = sv(s, inn(s, r), n);
+            if (*count == size)
+            {
+                size = size == 0 ? 64 : size * 2;
+                struct found *bigger = realloc(*list, size * sizeof(**list));
+
+                if (bigger == NULL)
+                    ret = -1;
+                else
+                    *list = bigger;
+            }
+            if (ret == 0)
+            {
+                (*list)[*count].r = inn(s, r);
+                (*count)++;
+            }
         }
     }
     free(seen);
     free(stk);
+    return ret;
+}
+
+/* Sort by vertical centre (y1 + y2 is twice the centre). */
+static int by_centre(const void *a, const void *b)
+{
+    const struct found *fa = a;
+    const struct found *fb = b;
+
+    return (fa->r.y1 + fa->r.y2) - (fb->r.y1 + fb->r.y2);
+}
+
+/* Sort by line, then from left to right. */
+static int by_line(const void *a, const void *b)
+{
+    const struct found *fa = a;
+    const struct found *fb = b;
+
+    if (fa->line != fb->line)
+        return fa->line - fb->line;
+    return fa->r.x1 - fb->r.x1;
+}
+
+static int by_height(const void *a, const void *b)
+{
+    return *(const int *)a - *(const int *)b;
+}
+
+/*
+** Puts the letters in reading order: the lines from top to bottom, then
+** the letters of a line from left to right. Two letters are on the same
+** line when their centres differ by less than half the median height.
+** Sorting on the first pixel (flood fill order) is not enough: a round
+** letter can start one pixel above its left neighbour.
+*/
+static void reading_order(struct found *list, int count)
+{
+    int *heights = malloc((size_t)count * sizeof(int));
+    int median = 1;
+    int line = 0;
+    int first = 0; /* first = vertical centre (x2) of the line */
+
+    if (heights != NULL)
+    {
+        for (int i = 0; i < count; i++)
+            heights[i] = list[i].r.y2 - list[i].r.y1 + 1;
+        qsort(heights, (size_t)count, sizeof(int), by_height);
+        median = heights[count / 2];
+        free(heights);
+    }
+    qsort(list, (size_t)count, sizeof(*list), by_centre);
+    for (int i = 0; i < count; i++)
+    {
+        int centre = list[i].r.y1 + list[i].r.y2;
+
+        if (i == 0 || centre - first > median)
+        {
+            line = i == 0 ? 0 : line + 1;
+            first = centre;
+        }
+        list[i].line = line;
+    }
+    qsort(list, (size_t)count, sizeof(*list), by_line);
+}
+
+/* Appends "n line x1 y1 x2 y2" to the position file of the pieces. */
+static int save_position(const struct found *f, int n)
+{
+    FILE *file = fopen(DIR "/positions.txt", "a");
+
+    if (file == NULL)
+        return -1;
+    fprintf(file, "%d %d %d %d %d %d\n", n, f->line, f->r.x1, f->r.y1,
+            f->r.x2, f->r.y2);
+    return fclose(file) == 0 ? 0 : -1;
+}
+
+/*
+** Cuts every letter. They are numbered in reading order (letters1.png is
+** the first letter of the first line) and positions.txt gives, for each
+** one, its line number and its position in the image.
+*/
+int scan(SDL_Surface *s)
+{
+    struct found *list;
+    int count;
+    int ret = collect(s, &list, &count);
+
+    if (ret == 0)
+        reading_order(list, count);
+    for (int i = 0; ret == 0 && i < count; i++)
+    {
+        ret = sv(s, list[i].r, i + 1);
+        if (ret == 0)
+            ret = save_position(&list[i], i + 1);
+    }
+    free(list);
     return ret;
 }
 
@@ -170,7 +284,10 @@ int cut(void)
         if (img != NULL)
         {
             if (system("mkdir -p " DIR) == 0)
+            {
+                remove(DIR "/positions.txt");
                 ret = scan(img);
+            }
             SDL_FreeSurface(img);
         }
     }

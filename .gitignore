@@ -14,7 +14,7 @@ detect-demo
 cut-demo
 xor-demo
 app
-
+letter-demo
 # sorties de detect_char / cut dans le dossier courant
 /to_cut.png
 /letter/

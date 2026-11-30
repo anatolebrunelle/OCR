@@ -13,7 +13,7 @@ GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
 OCR_OBJ = src/ocr.o src/preprocessing.o src/split.o src/grid.o src/solver.o \
           src/detect_char_lib.o src/cut_lib.o
 
-all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo
+all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo
 app: src/app.c src/preprocessing.c $(HEADERS)
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ src/app.c src/preprocessing.c $(GTK_LIBS) $(LDLIBS)
 ocr: $(OCR_OBJ)
@@ -45,8 +45,11 @@ detect-demo: src/detect_char.c
 cut-demo: src/cut.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
+letter-demo: src/letter_demo.c src/letter_prep.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/letter_demo.c src/letter_prep.c $(LDLIBS)
+
 clean:
-	rm -f ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo
+	rm -f ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo letter_demo
 	rm -f src/*.o
 	rm -rf out/
 

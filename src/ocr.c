@@ -142,6 +142,50 @@ static int cut_letters(const char *dir, const char *name, SDL_Surface *bw)
     return count;
 }
 
+/*
+** Reads letter/positions.txt written by cut(): lines receives the number of
+** text lines, width the length of the longest one. regular is set to 1 when
+** every line has the same length (always true for a complete grid).
+** Returns -1 if the file cannot be read.
+*/
+static int read_layout(const char *dir, int *lines, int *width, int *regular)
+{
+    char path[PATH_BUF];
+    int line;
+    int current = -1;
+    int length = 0;
+    int first = -1; /* length of the first line */
+    FILE *file;
+
+    snprintf(path, sizeof(path), "%s/%s/positions.txt", dir, LETTER_DIR);
+    file = fopen(path, "r");
+    if (!file)
+        return -1;
+    *lines = 0;
+    *width = 0;
+    *regular = 1;
+    while (fscanf(file, "%*d %d %*d %*d %*d %*d", &line) == 1)
+    {
+        if (line != current)
+        {
+            if (current >= 0 && first < 0)
+                first = length;
+            else if (current >= 0 && length != first)
+                *regular = 0;
+            current = line;
+            length = 0;
+            (*lines)++;
+        }
+        length++;
+        if (length > *width)
+            *width = length;
+    }
+    if (first >= 0 && length != first)
+        *regular = 0;
+    fclose(file);
+    return 0;
+}
+
 /* Black and white version of a piece, then its letters. */
 static int process_piece(const char *dir, const char *name,
                          const SDL_Surface *piece)
@@ -184,12 +228,20 @@ static int process_split(const Split *sp, const char *outdir)
     char dir[PATH_BUF];
     char name[PATH_BUF];
     int count;
+    int lines;
+    int width;
+    int regular;
 
     snprintf(dir, sizeof(dir), "%s/grid", outdir);
     count = process_piece(dir, "grid.png", sp->grid);
     if (count < 0)
         return -1;
     printf("grid : %d x %d px, %d letters\n", sp->grid->w, sp->grid->h, count);
+    if (read_layout(dir, &lines, &width, &regular) == 0)
+    {
+        printf("grid : %d lines of %d letters", lines, width);
+        printf(regular ? "\n" : " (IRREGULAR: letters missing or extra)\n");
+    }
 
     snprintf(dir, sizeof(dir), "%s/words", outdir);
     if (make_dir(dir) != 0)

@@ -189,6 +189,9 @@ void nextcolor(struct rect *rc, int n)
     rc->r = cmin + ((n + 1) * sr) % cmod;
     rc->g = cmin + ((n + 1) * sg) % cmod;
     rc->b = cmin + ((n + 1) * sb) % cmod;
+    /* cut() ignores grey pixels: a frame must never have r == g == b */
+    if (rc->r == rc->g && rc->g == rc->b)
+        rc->b++;
 }
  
 // Draws the frame of rc with the renderer
