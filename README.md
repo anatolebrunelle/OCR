@@ -1,49 +1,72 @@
-# OCR
-OCR for word searches in C
+CC = gcc
+CFLAGS = -Wall -Wextra -std=c99 -Iinclude \
+         $(shell pkg-config --cflags sdl2 SDL2_image)
+LDLIBS = $(shell pkg-config --libs sdl2 SDL2_image) -lm
 
-## Main program (ocr)
+HEADERS = $(wildcard include/*.h)
 
-Dependencies: SDL2, SDL2_image and pkg-config. Build: `make`.
+SOLVER_SRC = src/main.c src/grid.c src/solver.c
+PREPROCESS_SRC = src/preprocessing_cli.c src/preprocessing.c
+SPLIT_SRC = src/test.c src/split.c
+GTK_CFLAGS = $(shell pkg-config --cflags gtk+-3.0)
+GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
+OCR_OBJ = src/ocr.o src/preprocessing.o src/split.o src/grid.o src/solver.o \
+          src/detect_char_lib.o src/cut_lib.o
 
-```sh
-./ocr img/level_1_image_1.png out
-./ocr img/level_2_image_1.png out --rotate 25
-./ocr solve tests/grid.txt horizontal
-```
+TTF_CFLAGS = $(shell pkg-config --cflags SDL2_ttf)
+TTF_LIBS   = $(shell pkg-config --libs SDL2_ttf)
 
-`./ocr IMAGE OUTDIR [--rotate DEGREES]` chains: manual rotation
-(positive angle = counterclockwise), colour removal, detection of the
-grid and of the word list, then cutting of each letter into an image.
-Each step is saved in `OUTDIR`:
+all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo \
+     letter-demo dataset-gen train predict
+app: src/app.c src/preprocessing.c $(HEADERS)
+	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ src/app.c src/preprocessing.c $(GTK_LIBS) $(LDLIBS)
+ocr: $(OCR_OBJ)
+	$(CC) $(CFLAGS) -o $@ $(OCR_OBJ) $(LDLIBS)
+xor-demo: src/xor.c src/nn.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/xor.c src/nn.c -lm
 
-- `01_rotated.png` (only with `--rotate`), `02_gray.png`, `03_bw.png`
-- `split/` : `grid.png` and one `word<n>.png` per word of the list
-- `grid/letter/` and `words/word<n>/letter/`: one image per letter
+letter-demo: src/letter_demo.c src/letter_prep.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/letter_demo.c src/letter_prep.c $(LDLIBS)
 
-`./ocr solve GRID_FILE WORD` solves a word in a text grid, like the
-`solver` program (`(x0,y0)(x1,y1)` or `Not found`).
+dataset-gen: src/dataset_gen.c src/dataset.c src/letter_prep.c $(HEADERS)
+	$(CC) $(CFLAGS) $(TTF_CFLAGS) -o $@ src/dataset_gen.c src/dataset.c \
+	    src/letter_prep.c $(LDLIBS) $(TTF_LIBS)
 
-Each part can still be run on its own: `solver`, `preprocess-demo`,
-`split-test`, `detect-demo` and `cut-demo`. `make clean` removes everything.
+train: src/train.c src/nn.c src/dataset.c $(HEADERS)
+	$(CC) $(CFLAGS) -O2 -o $@ src/train.c src/nn.c src/dataset.c -lm
 
-## Preprocessing
+predict: src/predict.c src/nn.c src/dataset.c src/letter_prep.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/predict.c src/nn.c src/dataset.c \
+	    src/letter_prep.c $(LDLIBS)
+src/%.o: src/%.c $(HEADERS)
+	$(CC) $(CFLAGS) -c -o $@ $<
 
-Dependencies: SDL2, SDL2_image and pkg-config.
+src/detect_char_lib.o: src/detect_char.c $(HEADERS)
+	$(CC) $(CFLAGS) -Dmain=detect_char_demo -Dscan=detect_scan \
+	    -c -o $@ $<
 
-```sh
-make preprocess-demo
-./preprocess-demo img/level_1_image_1.png gray.png --gray
-./preprocess-demo img/level_2_image_1.png bw.png --bw
-./preprocess-demo img/level_2_image_1.png rotated.png --rotate -8
-./preprocess-demo img/level_2_image_1.png cleaned.png --rotate -8 --bw
-```
+src/cut_lib.o: src/cut.c $(HEADERS)
+	$(CC) $(CFLAGS) -Dmain=cut_demo -Dscan=cut_scan -c -o $@ $<
 
-The options `--gray`, `--bw` and `--rotate DEGREES` can be combined.
-A positive angle corresponds to a counterclockwise rotation.
-The result is saved in PNG format.
+solver: $(SOLVER_SRC)
+	$(CC) $(CFLAGS) -o $@ $(SOLVER_SRC) $(LDLIBS)
 
-The functions are declared in `include/preprocessing.h`.
-They return a new `SDL_Surface *` to be freed with
-`SDL_FreeSurface`. The input image is not modified.
+preprocess-demo: $(PREPROCESS_SRC)
+	$(CC) $(CFLAGS) -o $@ $(PREPROCESS_SRC) $(LDLIBS)
 
-Build: `make solver`, `make preprocess-demo` or `make split-test`.
+split-test: $(SPLIT_SRC)
+	$(CC) $(CFLAGS) -o $@ $(SPLIT_SRC) $(LDLIBS)
+
+detect-demo: src/detect_char.c
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+
+cut-demo: src/cut.c
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+
+clean:
+	rm -f ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo
+	rm -f letter-demo dataset-gen train predict
+	rm -f src/*.o
+	rm -rf out/
+
+.PHONY: all clean
