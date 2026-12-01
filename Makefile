@@ -1,3 +1,4 @@
+
 CC = gcc
 CFLAGS = -Wall -Wextra -std=c99 -Iinclude \
          $(shell pkg-config --cflags sdl2 SDL2_image)
@@ -33,7 +34,7 @@ dataset-gen: src/dataset_gen.c src/dataset.c src/letter_prep.c $(HEADERS)
 	    src/letter_prep.c $(LDLIBS) $(TTF_LIBS)
 
 train: src/train.c src/nn.c src/dataset.c $(HEADERS)
-	$(CC) $(CFLAGS) -o $@ src/train.c src/nn.c src/dataset.c -lm
+	$(CC) $(CFLAGS) -O2 -o $@ src/train.c src/nn.c src/dataset.c -lm
 
 predict: src/predict.c src/nn.c src/dataset.c src/letter_prep.c $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ src/predict.c src/nn.c src/dataset.c \

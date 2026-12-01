@@ -1,72 +1,177 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -std=c99 -Iinclude \
-         $(shell pkg-config --cflags sdl2 SDL2_image)
-LDLIBS = $(shell pkg-config --libs sdl2 SDL2_image) -lm
+# OCR
+OCR for word searches in C
 
-HEADERS = $(wildcard include/*.h)
+## Main program (ocr)
 
-SOLVER_SRC = src/main.c src/grid.c src/solver.c
-PREPROCESS_SRC = src/preprocessing_cli.c src/preprocessing.c
-SPLIT_SRC = src/test.c src/split.c
-GTK_CFLAGS = $(shell pkg-config --cflags gtk+-3.0)
-GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
-OCR_OBJ = src/ocr.o src/preprocessing.o src/split.o src/grid.o src/solver.o \
-          src/detect_char_lib.o src/cut_lib.o
+Dependencies: SDL2, SDL2_image and pkg-config. Build: `make`.
 
-TTF_CFLAGS = $(shell pkg-config --cflags SDL2_ttf)
-TTF_LIBS   = $(shell pkg-config --libs SDL2_ttf)
+```sh
+./ocr img/level_1_image_1.png out
+./ocr img/level_2_image_1.png out --rotate 25
+./ocr solve tests/grid.txt horizontal
+```
 
-all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo \
-     letter-demo dataset-gen train predict
-app: src/app.c src/preprocessing.c $(HEADERS)
-	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ src/app.c src/preprocessing.c $(GTK_LIBS) $(LDLIBS)
-ocr: $(OCR_OBJ)
-	$(CC) $(CFLAGS) -o $@ $(OCR_OBJ) $(LDLIBS)
-xor-demo: src/xor.c src/nn.c $(HEADERS)
-	$(CC) $(CFLAGS) -o $@ src/xor.c src/nn.c -lm
+`./ocr IMAGE OUTDIR [--rotate DEGREES]` chains: manual rotation
+(positive angle = counterclockwise), colour removal, detection of the
+grid and of the word list, then cutting of each letter into an image.
+Each step is saved in `OUTDIR`:
 
-letter-demo: src/letter_demo.c src/letter_prep.c $(HEADERS)
-	$(CC) $(CFLAGS) -o $@ src/letter_demo.c src/letter_prep.c $(LDLIBS)
+- `01_rotated.png` (only with `--rotate`), `02_gray.png`, `03_bw.png`
+- `split/` : `grid.png` and one `word<n>.png` per word of the list
+- `grid/letter/` and `words/word<n>/letter/`: one image per letter,
+  `letters<n>.png`, numbered in reading order (lines from top to bottom,
+  then left to right), and `positions.txt` with one line
+  `n line x1 y1 x2 y2` per letter (text line number, box in the piece)
 
-dataset-gen: src/dataset_gen.c src/dataset.c src/letter_prep.c $(HEADERS)
-	$(CC) $(CFLAGS) $(TTF_CFLAGS) -o $@ src/dataset_gen.c src/dataset.c \
-	    src/letter_prep.c $(LDLIBS) $(TTF_LIBS)
+After cutting, `./ocr` prints the shape of the grid, for example
+`grid : 17 lines of 17 letters`, and warns with `IRREGULAR` when the lines
+do not all have the same length (a letter is missing or extra).
 
-train: src/train.c src/nn.c src/dataset.c $(HEADERS)
-	$(CC) $(CFLAGS) -O2 -o $@ src/train.c src/nn.c src/dataset.c -lm
+`./ocr solve GRID_FILE WORD` solves a word in a text grid, like the
+`solver` program (`(x0,y0)(x1,y1)` or `Not found`).
 
-predict: src/predict.c src/nn.c src/dataset.c src/letter_prep.c $(HEADERS)
-	$(CC) $(CFLAGS) -o $@ src/predict.c src/nn.c src/dataset.c \
-	    src/letter_prep.c $(LDLIBS)
-src/%.o: src/%.c $(HEADERS)
-	$(CC) $(CFLAGS) -c -o $@ $<
+Each part can still be run on its own: `solver`, `preprocess-demo`,
+`split-test`, `detect-demo` and `cut-demo`. `make clean` removes everything.
 
-src/detect_char_lib.o: src/detect_char.c $(HEADERS)
-	$(CC) $(CFLAGS) -Dmain=detect_char_demo -Dscan=detect_scan \
-	    -c -o $@ $<
+## Preprocessing
 
-src/cut_lib.o: src/cut.c $(HEADERS)
-	$(CC) $(CFLAGS) -Dmain=cut_demo -Dscan=cut_scan -c -o $@ $<
+Dependencies: SDL2, SDL2_image and pkg-config.
 
-solver: $(SOLVER_SRC)
-	$(CC) $(CFLAGS) -o $@ $(SOLVER_SRC) $(LDLIBS)
+```sh
+make preprocess-demo
+./preprocess-demo img/level_1_image_1.png gray.png --gray
+./preprocess-demo img/level_2_image_1.png bw.png --bw
+./preprocess-demo img/level_2_image_1.png rotated.png --rotate -8
+./preprocess-demo img/level_2_image_1.png cleaned.png --rotate -8 --bw
+```
 
-preprocess-demo: $(PREPROCESS_SRC)
-	$(CC) $(CFLAGS) -o $@ $(PREPROCESS_SRC) $(LDLIBS)
+The options `--gray`, `--bw` and `--rotate DEGREES` can be combined.
+A positive angle corresponds to a counterclockwise rotation.
+The result is saved in PNG format.
 
-split-test: $(SPLIT_SRC)
-	$(CC) $(CFLAGS) -o $@ $(SPLIT_SRC) $(LDLIBS)
+The functions are declared in `include/preprocessing.h`.
+They return a new `SDL_Surface *` to be freed with
+`SDL_FreeSurface`. The input image is not modified.
 
-detect-demo: src/detect_char.c
-	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+Build: `make solver`, `make preprocess-demo` or `make split-test`.
 
-cut-demo: src/cut.c
-	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
+## Letter recognition (neural network)
 
-clean:
-	rm -f ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo
-	rm -f letter-demo dataset-gen train predict
-	rm -f src/*.o
-	rm -rf out/
+Dependencies: SDL2, SDL2_image, **SDL2_ttf** and pkg-config. Build: `make`
+(or `make letter-demo dataset-gen train predict xor-demo`).
 
-.PHONY: all clean
+A letter image (any size) is normalised to 28x28 pixels (784 values in
+[0, 1], ink = 1), then given to a network with one hidden layer:
+784 inputs, 128 sigmoid neurons, 26 softmax outputs (A to Z), about 104,000
+weights. It is trained by gradient descent (backpropagation, cross-entropy
+loss) on letters drawn from TrueType fonts and slightly deformed.
+
+| Program | Role |
+| --- | --- |
+| `xor-demo` | first prototype: the network learns XNOR |
+| `letter-demo` | shows the normalised version of letter images |
+| `dataset-gen` | builds the training set from fonts |
+| `train` | trains the network and writes the weights |
+| `predict` | checks a trained network |
+
+Files: `weights.bin` (trained weights, used by the application),
+`dataset.bin` (a small training set), `tests/level1_grid.txt` (the expected
+letters of `img/level_1_image_1.png`, one line per grid line).
+
+### Quick check with the provided weights
+
+```sh
+make ocr predict
+./ocr img/level_1_image_1.png out
+./predict weights.bin out/grid/letter/letters1.png
+./predict weights.bin --dir out/grid/letter --expect tests/level1_grid.txt
+```
+
+The first `predict` prints `out/grid/letter/letters1.png: P (99.9%)`.
+The second prints the recognised grid and compares it with the expected one:
+`compared with tests/level1_grid.txt: 289/289 correct = 100.00%`.
+Letters with a confidence below 60% are counted as doubtful.
+
+### Normalisation of a letter
+
+```sh
+make letter-demo
+./letter-demo out/grid/letter/letters1.png out/words/word1/letter/letters1.png
+```
+
+Prints each letter as 28 lines of text (`@` is full ink, a space is
+background, the characters in between are shades of gray: they come from
+the averaging done when the letter is resized).
+
+### Train from scratch
+
+```sh
+make dataset-gen train predict
+./dataset-gen dataset.bin -n 4 -f 25 /usr/share/fonts
+./train dataset.bin weights.bin
+```
+
+`dataset-gen OUTPUT [-n VARIANTS] [-f MAX_FONTS] [-s SEED] FONT_OR_DIR...`
+draws the 26 letters with each font (symbol and italic fonts are skipped).
+The first variant of a font is plain, the next ones are deformed (rotation,
+scale, shift, stroke thickness, noise). `-f` limits the number of fonts,
+chosen with the seed: the same seed gives the same fonts on any machine.
+It prints `N fonts used (M found), S samples written to ...`.
+
+`train DATASET WEIGHTS [-e EPOCHS] [-n HIDDEN] [-r RATE] [-s SEED]`
+(defaults: 30 epochs, 128 hidden neurons, rate 0.05, seed 1) keeps 10% of
+the samples aside and prints one line per epoch:
+
+```
+epoch  30/30  loss 0.0103  validation 93.5%
+```
+
+The loss should go down and the validation up. With 25 fonts it takes about
+15 seconds. Use another output name (for example `demo_weights.bin`) to
+keep the provided `weights.bin`.
+
+### Test on fonts never seen
+
+```sh
+./dataset-gen test.bin -n 2 -f 25 -s 2 /usr/share/fonts
+./predict weights.bin --dataset test.bin
+```
+
+Another seed selects other fonts, so this is a fair measure. It prints the
+accuracy and the most frequent confusions (`Q -> O`, `J -> I`, ...).
+Expect about 93% with the small training set and more with more fonts
+(`./dataset-gen big.bin -n 6 /usr/share/fonts`: about 98.6% on the
+validation set; do not commit `big.bin`).
+
+### Other uses of `predict`
+
+```sh
+./predict weights.bin LETTER.png...            # one letter at a time
+./predict weights.bin --dir LETTER_DIR         # grid as text, no comparison
+./predict weights.bin --dir LETTER_DIR --expect FILE
+./predict weights.bin --dataset DATASET
+```
+
+`LETTER_DIR` is a `letter` folder made by `./ocr` (it contains
+`positions.txt`). `FILE` contains the expected letters, one grid line per
+line.
+
+### Prototype
+
+```sh
+make xor-demo
+./xor-demo
+```
+
+Prints the four outputs of XNOR (about 1, 0, 0, 1).
+
+### Code
+
+The network is in `include/nn.h` and `src/nn.c` (create, forward pass,
+one training step, save, load), the training sets in `include/dataset.h`
+and `src/dataset.c`, the normalisation in `include/letter_prep.h` and
+`src/letter_prep.c`. The same normalisation is used for the training set
+and for the real letters.
+
+Known limits: only level 1 is fully checked; level 2 needs the rotation
+and noise removal of the preprocessing to be readable.
