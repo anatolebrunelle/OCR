@@ -4,7 +4,6 @@
 *.a
 *.so
 *.out
-*.bin
 solver
 test
 a.out
@@ -24,6 +23,8 @@ predict
 # fichiers de sortie du split
 out/
 output/
+too_big.bin
+big.bin
 
 # debug
 *.dSYM/
