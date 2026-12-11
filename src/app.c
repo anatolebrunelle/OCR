@@ -356,7 +356,7 @@ static Grid *reconstruct_grid(const Net *net, const SDL_Surface *grid_img)
 
         if (r >= 0 && r < lines && c >= 0 && c < cols)
         {
-            snprintf(lpath, sizeof(lpath), "%s/letter/letter_%d.png", dir, i);
+            snprintf(lpath, sizeof(lpath), "%s/letter/letters%d.png", dir, i + 1);
             g->cells[r * cols + c] = predict_letter_file(net, lpath);
         }
     }
@@ -384,7 +384,7 @@ static void reconstruct_word(const Net *net, int idx,
     for (int i = 0; i < total && (size_t)i < cap - 1; i++)
     {
         char lpath[1024];
-        snprintf(lpath, sizeof(lpath), "%s/letter/letter_%d.png", dir, i);
+        snprintf(lpath, sizeof(lpath), "%s/letter/letters%d.png", dir, i + 1);
         out_word[i] = predict_letter_file(net, lpath);
         out_word[i + 1] = '\0';
     }
