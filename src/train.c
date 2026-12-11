@@ -19,7 +19,7 @@ static void usage(const char *prog)
     fprintf(stderr, "[-r RATE] [-s SEED]\n\n");
     fprintf(stderr, "DATASET  file made by dataset-gen\n");
     fprintf(stderr, "WEIGHTS  file written at the end of the training\n");
-    fprintf(stderr, "-e       number of epochs (default 30)\n");
+    fprintf(stderr, "-e       number of epochs (default 15)\n");
     fprintf(stderr, "-n       hidden neurons (default 128)\n");
     fprintf(stderr, "-r       learning rate (default 0.05)\n");
     fprintf(stderr, "-s       seed of the random generator (default 1)\n");
@@ -128,7 +128,7 @@ int main(int argc, char **argv)
 {
     const char *files[2] = { NULL, NULL };
     int nfiles = 0;
-    int epochs = 30;
+    int epochs = 15;
     int hidden = 128;
     double rate = 0.05;
     unsigned int seed = 1;

@@ -3,7 +3,9 @@
 
 #include "../include/app.h"
 #include "../include/dataset.h"
+#include "../include/demos_ui.h"
 #include "../include/grid.h"
+#include "../include/gridgen_ui.h"
 #include "../include/letter_prep.h"
 #include "../include/nn.h"
 #include "../include/preprocessing.h"
@@ -28,7 +30,7 @@
 #define MAX_GRID_DIM 256
 #define MAX_WORDS 256
 #define MAX_WORD_LEN 128
-#define TRAIN_EPOCHS 30
+#define TRAIN_EPOCHS 15
 #define TRAIN_HIDDEN 128
 #define TRAIN_RATE 0.05
 #define TRAIN_SEED 1u
@@ -522,6 +524,21 @@ static void on_open_clicked(GtkWidget *button __attribute__((unused)),
     gtk_widget_destroy(dialog);
 }
 
+// called by the grid creator: opens the created grid like a normal image
+static void on_grid_created(const char *path, gpointer user_data)
+{
+    load_image((AppState *)user_data, path);
+}
+
+// click Create Grid button
+static void on_create_grid_clicked(GtkWidget *button __attribute__((unused)),
+    gpointer user_data)
+{
+    AppState *state = (AppState *)user_data;
+
+    gridgen_ui_open(GTK_WINDOW(state->window), on_grid_created, state);
+}
+
 // click Solve button
 static void on_solve_clicked(GtkWidget *button __attribute__((unused)),
     gpointer user_data)
@@ -838,6 +855,28 @@ static void on_train_clicked(GtkWidget *button __attribute__((unused)),
     gtk_widget_destroy(dialog);
 }
 
+/* ---------- demos (hidden panel) ---------- */
+
+static const char *demo_image_path(gpointer data)
+{
+    return ((AppState *)data)->current_image_path;
+}
+
+static double demo_angle(gpointer data)
+{
+    return gtk_range_get_value(
+        GTK_RANGE(((AppState *)data)->rotation_slider));
+}
+
+static void demo_show_result(const char *png_path, gpointer data)
+{
+    AppState *state = (AppState *)data;
+    GdkPixbuf *pb = gdk_pixbuf_new_from_file(png_path, NULL);
+
+    g_clear_object(&state->solved_pixbuf);
+    pane_set_pixbuf(&state->after, pb);
+}
+
 // Main window initialization
 static void activate(GtkApplication *app,
     gpointer user_data __attribute__((unused)))
@@ -858,11 +897,21 @@ static void activate(GtkApplication *app,
     GtkWidget *btn_train = gtk_button_new_with_label("Train NN");
     gtk_box_pack_start(GTK_BOX(toolbar), btn_train, FALSE, FALSE, 0);
     GtkWidget *btn_open = gtk_button_new_with_label("Open Image");
+    GtkWidget *btn_create = gtk_button_new_with_label("Create Grid");
     GtkWidget *btn_solve = gtk_button_new_with_label("Solve Grid");
     GtkWidget *btn_save = gtk_button_new_with_label("Save Result");
     gtk_box_pack_start(GTK_BOX(toolbar), btn_open, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(toolbar), btn_create, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(toolbar), btn_solve, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(toolbar), btn_save, FALSE, FALSE, 0);
+
+    // Hidden panel with one button per demo, slid in by the Demos button
+    DemoHost host = { demo_image_path, demo_angle, demo_show_result, state };
+    GtkWidget *btn_demos = NULL;
+    GtkWidget *demos = demos_ui_new(GTK_WINDOW(state->window), &host,
+        &btn_demos);
+    gtk_box_pack_end(GTK_BOX(toolbar), btn_demos, FALSE, FALSE, 5);
+    gtk_box_pack_start(GTK_BOX(main_box), demos, FALSE, FALSE, 0);
 
     // Split view: before (left) | after OCR (right)
     GtkWidget *paned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
@@ -904,6 +953,8 @@ static void activate(GtkApplication *app,
 
     g_signal_connect(btn_train, "clicked", G_CALLBACK(on_train_clicked), state);
     g_signal_connect(btn_open, "clicked", G_CALLBACK(on_open_clicked), state);
+    g_signal_connect(btn_create, "clicked",
+        G_CALLBACK(on_create_grid_clicked), state);
     g_signal_connect(btn_solve, "clicked",
         G_CALLBACK(on_solve_clicked),
         state);

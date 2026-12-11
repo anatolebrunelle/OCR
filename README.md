@@ -33,6 +33,34 @@ do not all have the same length (a letter is missing or extra).
 Each part can still be run on its own: `solver`, `preprocess-demo`,
 `split-test`, `detect-demo` and `cut-demo`. `make clean` removes everything.
 
+## Demos in the application
+
+The **Demos** button of the toolbar slides a hidden panel with one button per
+program (grayscale, black and white, rotation, split, detect, cut, full OCR,
+letter prep, predict, XOR, dataset, train, solver), so that nothing has to be
+typed during a demonstration. Run `make` first: the buttons start the
+programs built in the project folder and show their output in a log window;
+the demos that produce an image show it in the "After" pane (they use the
+opened image and the rotation slider). `Dataset` writes `dataset_demo.bin`
+and `Train (log)` trains on it (15 epochs) into `weights_demo.bin`, so the
+provided `weights.bin` is never overwritten.
+
+## Grid creator
+
+In the application (`make app`, `./app`), the **Create Grid** button opens a
+window that builds a word search with a live preview: grid size, words (one
+per line), diagonal / backwards words, **Shuffle letters** and **Show
+solution**. The words that do not fit are left out and reported.
+**Save image** writes a PNG in the same style as `img/` (word list on the
+left, grid on the right), **Save text** writes one grid line per line (usable
+with `./solver` and `./ocr solve`), and **Use in app** opens the grid
+directly for the OCR.
+
+Without the window: `make gridgen-demo` then
+`./gridgen-demo 12 10 -d -b -s 7 RELAX CALM EASY` (`-d` diagonals,
+`-b` backwards, `-s` seed). Code: `src/gridgen.c` (generation) and
+`src/gridgen_ui.c` (window).
+
 ## Preprocessing
 
 Dependencies: SDL2, SDL2_image and pkg-config.
@@ -119,11 +147,11 @@ chosen with the seed: the same seed gives the same fonts on any machine.
 It prints `N fonts used (M found), S samples written to ...`.
 
 `train DATASET WEIGHTS [-e EPOCHS] [-n HIDDEN] [-r RATE] [-s SEED]`
-(defaults: 30 epochs, 128 hidden neurons, rate 0.05, seed 1) keeps 10% of
+(defaults: 15 epochs, 128 hidden neurons, rate 0.05, seed 1) keeps 10% of
 the samples aside and prints one line per epoch:
 
 ```
-epoch  30/30  loss 0.0103  validation 93.5%
+epoch  15/15  loss 0.0103  validation 93.5%
 ```
 
 The loss should go down and the validation up. With 25 fonts it takes about

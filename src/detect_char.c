@@ -344,6 +344,10 @@ int detect_char(const char *path)
 }
 
 int main(int argc, char ** argv){
-  detect_char(argv[1]);
-  return argc;
+  if (argc < 2)
+  {
+    fprintf(stderr, "usage: %s image\n", argv[0]);
+    return 1;
+  }
+  return detect_char(argv[1]) == 0 ? 0 : 1;
 }
