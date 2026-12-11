@@ -13,14 +13,22 @@ GTK_CFLAGS = $(shell pkg-config --cflags gtk+-3.0)
 GTK_LIBS   = $(shell pkg-config --libs gtk+-3.0)
 OCR_OBJ = src/ocr.o src/preprocessing.o src/split.o src/grid.o src/solver.o \
           src/detect_char_lib.o src/cut_lib.o
+APP_OBJ = src/app.o src/preprocessing.o src/split.o src/letter_prep.o \
+          src/nn.o src/dataset.o src/grid.o src/solver.o \
+          src/detect_char_lib.o src/cut_lib.o
 
 TTF_CFLAGS = $(shell pkg-config --cflags SDL2_ttf)
 TTF_LIBS   = $(shell pkg-config --libs SDL2_ttf)
 
 all: ocr solver preprocess-demo split-test detect-demo cut-demo app xor-demo \
      letter-demo dataset-gen train predict
-app: src/app.c src/preprocessing.c $(HEADERS)
-	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ src/app.c src/preprocessing.c $(GTK_LIBS) $(LDLIBS)
+
+src/app.o: src/app.c $(HEADERS)
+	$(CC) $(CFLAGS) $(GTK_CFLAGS) -c -o $@ $<
+
+app: $(APP_OBJ)
+	$(CC) $(CFLAGS) $(GTK_CFLAGS) -o $@ $(APP_OBJ) $(GTK_LIBS) $(LDLIBS)
+
 ocr: $(OCR_OBJ)
 	$(CC) $(CFLAGS) -o $@ $(OCR_OBJ) $(LDLIBS)
 xor-demo: src/xor.c src/nn.c $(HEADERS)

@@ -11,14 +11,17 @@ typedef struct {
     const char *placeholder;
 } ImagePane;
 
+
 typedef struct {
     GtkWidget *window;
     ImagePane before;           /* left: image + live rotation */
-    ImagePane after;            /* right: OCR result (not finished yet) */
+    ImagePane after;            /* right: OCR result */
     GtkWidget *rotation_slider;
     char *current_image_path;
     SDL_Surface *original;      /* full resolution, used by the OCR pipeline */
     SDL_Surface *preview;       /* downscaled copy, rotated live */
+    GdkPixbuf *solved_pixbuf;   /* solved grid image ready to be saved */
+    int nn_trained;             
 } AppState;
 
 #endif
