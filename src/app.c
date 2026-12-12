@@ -130,10 +130,7 @@ static SDL_Surface *make_preview(SDL_Surface *src, int max_side) {
   return small;
 }
 
-/* ---------- live rotation ---------- */
 
-/* Rotates the preview by the slider angle (positive = counterclockwise,
-** same convention as preprocess_rotate) and shows it in the left pane. */
 static void update_rotation(AppState *state) {
   if (!state->preview)
     return;
@@ -171,7 +168,6 @@ static void on_auto_clicked(GtkWidget *button __attribute__((unused)),
   gtk_range_set_value(GTK_RANGE(state->rotation_slider), angle);
 }
 
-/* ---------- OCR + solving pipeline helpers ---------- */
 
 static void show_error(AppState *state, const char *message) {
   GtkWidget *dialog = gtk_message_dialog_new(
@@ -214,7 +210,6 @@ static char class_to_char(int idx, int n_out) {
   return '?';
 }
 
-/* Predicts a single letter image file using the loaded neural network. */
 static char predict_letter_file(const Net *net, const char *path) {
   double vec[LETTER_PIXELS];
   int pred;
@@ -346,7 +341,6 @@ static Grid *reconstruct_grid(const Net *net, const SDL_Surface *grid_img) {
   return g;
 }
 
-/* Reconstructs one word string from cut letters in work_dir/letter/. */
 static void reconstruct_word(const Net *net, int idx,
                              const SDL_Surface *word_img, char *out_word,
                              size_t cap) {
@@ -372,7 +366,6 @@ static void reconstruct_word(const Net *net, int idx,
   }
 }
 
-/* Bounding box of the blue grid lines. Returns 0 if none is found. */
 static int find_grid(const SDL_Surface *s, SDL_Rect *area) {
   int x1 = s->w, y1 = s->h, x2 = -1, y2 = -1;
 
@@ -403,10 +396,7 @@ static int find_grid(const SDL_Surface *s, SDL_Rect *area) {
   return 1;
 }
 
-/* Highlights a capsule (thick segment with round ends) on an RGBA32 surface.
-** Each channel is clamped to the highlight color ("darken" blend): the white
-** background takes the color, black letters stay black, and overlapping
-** words do not get darker. */
+
 static void highlight(SDL_Surface *s, int x0, int y0, int x1, int y1, int rad) {
   const Uint8 hr = 0xB1, hg = 0x63, hb = 0xFF; /* #B163FF */
   double dx = x1 - x0;
@@ -437,7 +427,6 @@ static void highlight(SDL_Surface *s, int x0, int y0, int x1, int y1, int rad) {
   }
 }
 
-/* Builds visual output image highlighting found words on the rotated image.*/
 static SDL_Surface *build_result_surface(const SDL_Surface *base_img,
                                          const Grid *g, const SolvedWord *words,
                                          int n_words) {
@@ -451,10 +440,8 @@ static SDL_Surface *build_result_surface(const SDL_Surface *base_img,
     return NULL;
   }
   SDL_Rect area;
-  /* searched before drawing, on the untouched image */
   int has_grid = g && g->width > 0 && g->height > 0 && find_grid(out, &area);
 
-  /* capsule radius: 40% of the smallest cell side */
   int rad = 0;
   if (has_grid)
     rad = MIN(area.w / g->width, area.h / g->height) * 2 / 5;

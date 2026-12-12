@@ -28,6 +28,7 @@ out/
 output/
 too_big.bin
 big.bin
+dataset.bin
 
 # debug
 *.dSYM/
