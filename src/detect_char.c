@@ -1,5 +1,9 @@
 #include "../include/detect_char.h"
 
+/* See cut.h: the clean image and the exact boxes, for cut. */
+#define CLEAN "to_cut_clean.png"
+#define BOXES "to_cut_boxes.txt"
+
 /*                                             pixel loading and pixel uses */
 
 // Loads any PNG and converts it to RGBA32 (NULL on error)
@@ -266,8 +270,15 @@ int scan(SDL_Renderer *rdr, SDL_Surface *img, Uint8 *blk)
     int *stk = malloc((size_t)w * (size_t)h * sizeof(int)); // stack
     struct rect rc = { 0, 0, 0, 0, 0, 0, 0 }; /*the rect 
                         (will be reused for environmental reasons)*/
-    if (stk == NULL)
+    FILE *boxes = fopen(BOXES, "w"); // exact box of every character
+
+    if (stk == NULL || boxes == NULL)
+    {
+        free(stk);
+        if (boxes != NULL)
+            fclose(boxes);
         return -1;
+    }
     for (int y = 0; y < h; y++)
     {
         for (int x = 0; x < w; x++)
@@ -275,12 +286,15 @@ int scan(SDL_Renderer *rdr, SDL_Surface *img, Uint8 *blk)
             if (!blk[y * w + x])
                 continue;
             flood(blk, w, h, stk, x, y, &rc);
+            fprintf(boxes, "%d %d %d %d\n", rc.x1, rc.y1, rc.x2, rc.y2);
             nextcolor(&rc, n);
             drawrect(rdr, &rc);
             n++;
         }
     }
     free(stk);
+    if (fclose(boxes) != 0)
+        return -1;
     return n;
 }
 
@@ -301,7 +315,10 @@ int work(SDL_Surface *img, int grid)
     {
         if (grid)
             cleargrid(blk, img);
-        if (scan(rdr, img, blk) < 0)
+        /* the frames are drawn on img: keep a clean copy for cut */
+        if (IMG_SavePNG(img, CLEAN) != 0)
+            printf("IMG_SavePNG: %s\n", IMG_GetError());
+        else if (scan(rdr, img, blk) < 0)
             printf("scan: out of memory\n");
         else if (IMG_SavePNG(img, "to_cut.png") != 0)
             printf("IMG_SavePNG: %s\n", IMG_GetError());

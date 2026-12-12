@@ -242,6 +242,64 @@ static int save_position(const struct found *f, int n)
 }
 
 /*
+** Reads the exact boxes written by detect_char. A box is widened by one
+** pixel, like the inner rectangle of a frame, so that a letter always has a
+** thin white margin (a letter such as I would otherwise touch the border).
+*/
+static int collect_boxes(const SDL_Surface *s, struct found **list, int *count)
+{
+    FILE *file = fopen(BOXES, "r");
+    int size = 0;
+    struct rect r;
+
+    *list = NULL;
+    *count = 0;
+    if (file == NULL)
+        return -1;
+    while (fscanf(file, "%d %d %d %d", &r.x1, &r.y1, &r.x2, &r.y2) == 4)
+    {
+        if (r.x1 < 0 || r.y1 < 0 || r.x2 >= s->w || r.y2 >= s->h
+            || r.x1 > r.x2 || r.y1 > r.y2)
+            continue;
+        r.x1 = r.x1 > 0 ? r.x1 - 1 : 0;
+        r.y1 = r.y1 > 0 ? r.y1 - 1 : 0;
+        r.x2 = r.x2 < s->w - 1 ? r.x2 + 1 : s->w - 1;
+        r.y2 = r.y2 < s->h - 1 ? r.y2 + 1 : s->h - 1;
+        if (*count == size)
+        {
+            size = size == 0 ? 64 : size * 2;
+            struct found *bigger = realloc(*list, size * sizeof(**list));
+
+            if (bigger == NULL)
+            {
+                fclose(file);
+                return -1;
+            }
+            *list = bigger;
+        }
+        (*list)[*count].r = r;
+        (*count)++;
+    }
+    fclose(file);
+    return *count > 0 ? 0 : -1;
+}
+
+/* Saves the letters of list, cropped in src, in reading order. */
+static int save_all(SDL_Surface *src, struct found *list, int count)
+{
+    int ret = 0;
+
+    reading_order(list, count);
+    for (int i = 0; ret == 0 && i < count; i++)
+    {
+        ret = sv(src, list[i].r, i + 1);
+        if (ret == 0)
+            ret = save_position(&list[i], i + 1);
+    }
+    return ret;
+}
+
+/*
 ** Cuts every letter. They are numbered in reading order (letters1.png is
 ** the first letter of the first line) and positions.txt gives, for each
 ** one, its line number and its position in the image.
@@ -253,14 +311,33 @@ int scan(SDL_Surface *s)
     int ret = collect(s, &list, &count);
 
     if (ret == 0)
-        reading_order(list, count);
-    for (int i = 0; ret == 0 && i < count; i++)
-    {
-        ret = sv(s, list[i].r, i + 1);
-        if (ret == 0)
-            ret = save_position(&list[i], i + 1);
-    }
+        ret = save_all(s, list, count);
     free(list);
+    return ret;
+}
+
+/*
+** Cuts from the clean image with the exact boxes of detect_char. Returns -1
+** when they are not there (or do not match to_cut.png): the caller then
+** reads the frames.
+*/
+static int scan_boxes(const SDL_Surface *framed)
+{
+    SDL_Surface *raw = IMG_Load(CLEAN);
+    SDL_Surface *clean = NULL;
+    struct found *list = NULL;
+    int count = 0;
+    int ret = -1;
+
+    if (raw == NULL)
+        return -1;
+    clean = SDL_ConvertSurfaceFormat(raw, SDL_PIXELFORMAT_ARGB8888, 0);
+    SDL_FreeSurface(raw);
+    if (clean != NULL && clean->w == framed->w && clean->h == framed->h
+        && collect_boxes(clean, &list, &count) == 0)
+        ret = save_all(clean, list, count);
+    free(list);
+    SDL_FreeSurface(clean);
     return ret;
 }
 
@@ -286,7 +363,12 @@ int cut(void)
             if (system("mkdir -p " DIR) == 0)
             {
                 remove(DIR "/positions.txt");
-                ret = scan(img);
+                ret = scan_boxes(img);
+                if (ret != 0)
+                {
+                    remove(DIR "/positions.txt");
+                    ret = scan(img);
+                }
             }
             SDL_FreeSurface(img);
         }

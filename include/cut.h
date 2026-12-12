@@ -9,6 +9,15 @@
 #define SRC "to_cut.png" /* SRC = source image */
 #define DIR "letter"     /* DIR = output directory */
 
+/*
+** Written by detect_char next to to_cut.png: the image before the frames are
+** drawn on it, and the exact box of every character. cut uses them when
+** they exist, so that frames drawn side by side can never hide or cut a
+** letter.
+*/
+#define CLEAN "to_cut_clean.png"
+#define BOXES "to_cut_boxes.txt"
+
 /* rect = rectangle (top-left x1,y1 and bottom-right x2,y2, both inclusive) */
 struct rect
 {
