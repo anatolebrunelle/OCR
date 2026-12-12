@@ -157,6 +157,20 @@ static void on_reset_clicked(GtkWidget *button __attribute__((unused)),
   gtk_range_set_value(GTK_RANGE(state->rotation_slider), 0);
 }
 
+static void on_auto_clicked(GtkWidget *button __attribute__((unused)),
+                            gpointer user_data) {
+  AppState *state = (AppState *)user_data;
+  double angle;
+
+  if (!state->original)
+    return;
+  if (preprocess_find_angle(state->original, &angle) != 0) {
+    g_print("Automatic rotation failed\n");
+    return;
+  }
+  gtk_range_set_value(GTK_RANGE(state->rotation_slider), angle);
+}
+
 /* ---------- OCR + solving pipeline helpers ---------- */
 
 static void show_error(AppState *state, const char *message) {
@@ -219,10 +233,15 @@ static int run_cut_in_dir(const char *work_dir, const char *img_name,
                           int *cols_out, int *line_ids, int max_letters) {
   char full_path[512];
   char pos_path[512];
-  SDL_Surface *bw = preprocess_binarize(piece);
+  SDL_Surface *bw = preprocess_clean(piece);
   int origin = open(".", O_RDONLY);
   int n_letters = 0;
 
+  if (bw && strncmp(img_name, "word", 4) == 0) {
+    SDL_Surface *prepared = preprocess_prepare_word(bw);
+    SDL_FreeSurface(bw);
+    bw = prepared;
+  }
   if (!bw || origin < 0) {
     if (bw)
       SDL_FreeSurface(bw);
@@ -543,7 +562,7 @@ static void on_solve_clicked(GtkWidget *button __attribute__((unused)),
   }
 
   double angle = gtk_range_get_value(GTK_RANGE(state->rotation_slider));
-  g_print("Starting OCR and solving pipeline (rotation %.0f)...\n", angle);
+  g_print("Starting OCR and solving pipeline (rotation %.1f)...\n", angle);
 
   rotated = preprocess_rotate(state->original, angle);
   if (!rotated) {
@@ -854,13 +873,16 @@ static void activate(GtkApplication *app,
   GtkWidget *rot_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
   GtkWidget *label_rot = gtk_label_new("Rotation Angle:");
   state->rotation_slider =
-      gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, -180, 180, 1);
+      gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, -180, 180, 0.1);
+  gtk_scale_set_digits(GTK_SCALE(state->rotation_slider), 1);
   gtk_range_set_value(GTK_RANGE(state->rotation_slider), 0);
   gtk_scale_add_mark(GTK_SCALE(state->rotation_slider), 0, GTK_POS_BOTTOM,
                      NULL);
+  GtkWidget *btn_auto = gtk_button_new_with_label("Auto rotation");
   GtkWidget *btn_reset = gtk_button_new_with_label("Reset");
   gtk_box_pack_start(GTK_BOX(rot_box), label_rot, FALSE, FALSE, 5);
   gtk_box_pack_start(GTK_BOX(rot_box), state->rotation_slider, TRUE, TRUE, 0);
+  gtk_box_pack_start(GTK_BOX(rot_box), btn_auto, FALSE, FALSE, 5);
   gtk_box_pack_start(GTK_BOX(rot_box), btn_reset, FALSE, FALSE, 5);
   gtk_box_pack_start(GTK_BOX(left), rot_box, FALSE, FALSE, 5);
 
@@ -881,6 +903,7 @@ static void activate(GtkApplication *app,
                    state);
   g_signal_connect(btn_solve, "clicked", G_CALLBACK(on_solve_clicked), state);
   g_signal_connect(btn_save, "clicked", G_CALLBACK(on_save_clicked), state);
+  g_signal_connect(btn_auto, "clicked", G_CALLBACK(on_auto_clicked), state);
   g_signal_connect(btn_reset, "clicked", G_CALLBACK(on_reset_clicked), state);
   g_signal_connect(state->rotation_slider, "value-changed",
                    G_CALLBACK(on_rotation_changed), state);

@@ -2,7 +2,7 @@
 ** ocr.c: entry point of the OCR Word Search Solver (first defense).
 **
 ** It chains the parts written by each member of the group:
-**   - load, colour removal, manual rotation   (preprocessing.c)
+**   - load, colour removal, preprocessing    (preprocessing.c)
 **   - grid and word list detection            (split.c)
 **   - letter detection and cutting            (detect_char.c, cut.c)
 **   - word search solving                     (grid.c, solver.c)
@@ -36,7 +36,8 @@ int cut(void);
 
 static void usage(const char *prog)
 {
-    fprintf(stderr, "Usage: %s IMAGE OUTDIR [--rotate DEGREES]\n", prog);
+    fprintf(stderr, "Usage: %s IMAGE OUTDIR "
+        "[--auto | --rotate DEGREES]\n", prog);
     fprintf(stderr, "       %s solve GRID_FILE WORD\n", prog);
     fprintf(stderr, "\nIMAGE  word search picture to process\n");
     fprintf(stderr, "OUTDIR directory receiving every intermediate result\n");
@@ -190,7 +191,7 @@ static int read_layout(const char *dir, int *lines, int *width, int *regular)
 static int process_piece(const char *dir, const char *name,
                          const SDL_Surface *piece)
 {
-    SDL_Surface *bw = preprocess_binarize(piece);
+    SDL_Surface *bw = preprocess_clean(piece);
     int count;
 
     if (!bw)
@@ -198,27 +199,39 @@ static int process_piece(const char *dir, const char *name,
         fprintf(stderr, "Cannot binarize %s/%s\n", dir, name);
         return -1;
     }
+    if (bw && strncmp(name, "word", 4) == 0)
+    {
+        SDL_Surface *padded = preprocess_prepare_word(bw);
+        SDL_FreeSurface(bw);
+        bw = padded;
+    }
+    if (!bw)
+        return -1;
     count = cut_letters(dir, name, bw);
     SDL_FreeSurface(bw);
     return count;
 }
 
-/* Saves the colour removal steps of the whole image (demo purpose). */
 static int save_steps(const SDL_Surface *image, const char *outdir)
 {
     SDL_Surface *gray = preprocess_grayscale(image);
     SDL_Surface *bw = preprocess_binarize(image);
+    SDL_Surface *clean = preprocess_clean(image);
     int ret = -1;
 
-    if (gray && bw && save_png(gray, outdir, "02_gray.png") == 0
-        && save_png(bw, outdir, "03_bw.png") == 0)
+    if (gray && bw && clean
+        && save_png(gray, outdir, "02_gray.png") == 0
+        && save_png(bw, outdir, "03_bw.png") == 0
+        && save_png(clean, outdir, "04_clean.png") == 0)
         ret = 0;
-    else if (!gray || !bw)
+    else if (!gray || !bw || !clean)
         fprintf(stderr, "Colour removal failed\n");
     if (gray)
         SDL_FreeSurface(gray);
     if (bw)
         SDL_FreeSurface(bw);
+    if (clean)
+        SDL_FreeSurface(clean);
     return ret;
 }
 
@@ -262,7 +275,7 @@ static int process_split(const Split *sp, const char *outdir)
 /*
 ** Whole first-defense chain on one picture. Every step is written in outdir
 ** so that it can be shown during the defense:
-**   01_rotated.png   manual rotation (only with --rotate)
+**   01_rotated.png   corrected rotation
 **   02_gray.png      grayscale
 **   03_bw.png        black and white
 **   split/           grid.png and word<n>.png
@@ -285,7 +298,15 @@ static int run_pipeline(const char *input, const char *outdir, int rotate,
     snprintf(source, sizeof(source), "%s", input);
     if (make_dir(outdir) != 0)
         goto end;
-    if (rotate)
+    if (!rotate)
+    {
+        if (preprocess_find_angle(image, &angle) != 0)
+        {
+            fprintf(stderr, "Automatic rotation failed\n");
+            goto end;
+        }
+        printf("Detected correction: %.1f degrees\n", angle);
+    }
     {
         SDL_Surface *rotated = preprocess_rotate(image, angle);
 
@@ -301,7 +322,6 @@ static int run_pipeline(const char *input, const char *outdir, int rotate,
     if (save_steps(image, outdir) != 0)
         goto end;
 
-    /* The split works on the colour image: it keeps pale words visible. */
     snprintf(split_dir, sizeof(split_dir), "%s/split", outdir);
     if (make_dir(split_dir) != 0)
         goto end;
@@ -346,7 +366,12 @@ int main(int argc, char **argv)
 
     if (argc == 4 && strcmp(argv[1], "solve") == 0)
         return run_solve(argv[2], argv[3]);
-    if (argc != 3 && argc != 5)
+    if (argc != 3 && argc != 4 && argc != 5)
+    {
+        usage(argv[0]);
+        return 1;
+    }
+    if (argc == 4 && strcmp(argv[3], "--auto") != 0)
     {
         usage(argv[0]);
         return 1;
