@@ -33,11 +33,30 @@ do not all have the same length (a letter is missing or extra).
 Each part can still be run on its own: `solver`, `preprocess-demo`,
 `split-test`, `detect-demo` and `cut-demo`. `make clean` removes everything.
 
+## Training set from images
+
+`dataset-gen` draws the letters from fonts. The second way, `dataset-import`,
+reads a folder of letter images with one sub-folder per letter (`CA`, `CB`,
+... `CZ`, or `A`, `B`, ... `Z`), such as the 94-Class-ASCII-Image-OCR-Data
+repository. Other folders (lowercase, digits, symbols) are ignored.
+
+    make dataset-import
+    ./dataset-import dataset.bin PATH/TO/REPOSITORY
+    ./train dataset.bin weights.bin
+
+Each image is turned black and white and normalised like a letter cut out of
+a real grid, then added to the set. Options: `-n 3` adds deformed copies of
+every image, `-m 200` keeps at most 200 images per letter (chosen with the
+seed `-s`), `-a other.bin` starts from an existing set (for example a
+`dataset-gen` one) so the two methods can be mixed, `-g` keeps the gray
+levels instead of turning the image black and white. A warning is printed if
+a letter has no image.
+
 ## Demos in the application
 
 The **Demos** button of the toolbar slides a hidden panel with one button per
 program (grayscale, black and white, rotation, split, detect, cut, full OCR,
-letter prep, predict, XOR, dataset, train, solver), so that nothing has to be
+letter prep, predict, XOR, dataset, dataset from images, train, solver), so that nothing has to be
 typed during a demonstration. Run `make` first: the buttons start the
 programs built in the project folder and show their output in a log window;
 the demos that produce an image show it in the "After" pane (they use the

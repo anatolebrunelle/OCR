@@ -12,7 +12,7 @@
 typedef enum {
     DEMO_GRAY, DEMO_BW, DEMO_ROTATE, DEMO_SPLIT, DEMO_DETECT, DEMO_CUT,
     DEMO_OCR, DEMO_LETTER, DEMO_PREDICT, DEMO_XOR, DEMO_DATASET,
-    DEMO_TRAIN, DEMO_SOLVER
+    DEMO_DATASET_IMG, DEMO_TRAIN, DEMO_SOLVER
 } DemoId;
 
 typedef struct {
@@ -34,6 +34,8 @@ static const DemoInfo DEMOS[] = {
     { "Predict", "predict: the network reads the grid", DEMO_PREDICT },
     { "XOR", "xor-demo: first neural network prototype", DEMO_XOR },
     { "Dataset", "dataset-gen: training set built from fonts", DEMO_DATASET },
+    { "Dataset (images)", "dataset-import: training set built from a folder "
+        "of letter images (CA, CB, ... CZ)", DEMO_DATASET_IMG },
     { "Train (log)", "train: " DEMO_EPOCHS " epochs, weights_demo.bin",
         DEMO_TRAIN },
     { "Solver", "solver: finds a word in a text grid", DEMO_SOLVER },
@@ -332,6 +334,20 @@ static int ask_solver(DemosUI *ui, char **grid, char **word)
     return ok;
 }
 
+/* Asks the folder of letter images (CA, CB, ... CZ). NULL if cancelled. */
+static char *ask_image_folder(DemosUI *ui)
+{
+    GtkWidget *d = gtk_file_chooser_dialog_new("Folder of letter images",
+        ui->parent, GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, "_Cancel",
+        GTK_RESPONSE_CANCEL, "_Open", GTK_RESPONSE_ACCEPT, NULL);
+    char *path = NULL;
+
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT)
+        path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
+    gtk_widget_destroy(d);
+    return path;
+}
+
 /* The preprocessing of the opened image, as the other demos need it. */
 static void add_preprocess(DemosUI *ui, const char *img, const char *out,
     const char *mode, double angle)
@@ -387,7 +403,7 @@ static void on_demo(GtkWidget *button, gpointer data)
     const char *title = gtk_button_get_label(GTK_BUTTON(button));
     char *w = ui->work;
     gboolean needs_image = id != DEMO_XOR && id != DEMO_DATASET
-        && id != DEMO_TRAIN && id != DEMO_SOLVER;
+        && id != DEMO_DATASET_IMG && id != DEMO_TRAIN && id != DEMO_SOLVER;
 
     if (needs_image && !img)
     {
@@ -444,6 +460,16 @@ static void on_demo(GtkWidget *button, gpointer data)
     case DEMO_DATASET:
         add_step(ui, NULL, "./dataset-gen", "dataset_demo.bin", "-n", "2",
             "-f", "25", FONT_DIR, NULL);
+        break;
+    case DEMO_DATASET_IMG:
+        grid = ask_image_folder(ui);
+        if (grid == NULL)
+            return;
+        /* -m: a quick demo, not the whole repository */
+        add_step(ui, NULL, "./dataset-import", "dataset_demo.bin", "-m",
+            "40", grid, NULL);
+        g_free(grid);
+        grid = NULL;
         break;
     case DEMO_TRAIN:
         if (!g_file_test("dataset_demo.bin", G_FILE_TEST_EXISTS))

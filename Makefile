@@ -21,7 +21,7 @@ TTF_CFLAGS = $(shell pkg-config --cflags SDL2_ttf)
 TTF_LIBS   = $(shell pkg-config --libs SDL2_ttf)
 
 all: ocr gridgen-demo solver preprocess-demo split-test detect-demo cut-demo app xor-demo \
-     letter-demo dataset-gen train predict
+     letter-demo dataset-gen dataset-import train predict
 
 src/app.o src/gridgen_ui.o src/demos_ui.o: src/%.o: src/%.c $(HEADERS)
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) -c -o $@ $<
@@ -40,9 +40,15 @@ xor-demo: src/xor.c src/nn.c $(HEADERS)
 letter-demo: src/letter_demo.c src/letter_prep.c $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ src/letter_demo.c src/letter_prep.c $(LDLIBS)
 
-dataset-gen: src/dataset_gen.c src/dataset.c src/letter_prep.c $(HEADERS)
+dataset-gen: src/dataset_gen.c src/dataset.c src/letter_prep.c src/augment.c \
+	    $(HEADERS)
 	$(CC) $(CFLAGS) $(TTF_CFLAGS) -o $@ src/dataset_gen.c src/dataset.c \
-	    src/letter_prep.c $(LDLIBS) $(TTF_LIBS)
+	    src/letter_prep.c src/augment.c $(LDLIBS) $(TTF_LIBS)
+
+dataset-import: src/dataset_import.c src/dataset.c src/letter_prep.c \
+	    src/augment.c src/preprocessing.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ src/dataset_import.c src/dataset.c \
+	    src/letter_prep.c src/augment.c src/preprocessing.c $(LDLIBS)
 
 train: src/train.c src/nn.c src/dataset.c $(HEADERS)
 	$(CC) $(CFLAGS) -O2 -o $@ src/train.c src/nn.c src/dataset.c -lm
@@ -77,7 +83,7 @@ cut-demo: src/cut.c
 
 clean:
 	rm -f ocr gridgen-demo solver preprocess-demo split-test detect-demo cut-demo app xor-demo
-	rm -f letter-demo dataset-gen train predict
+	rm -f letter-demo dataset-gen dataset-import train predict
 	rm -f src/*.o
 	rm -rf out/
 
