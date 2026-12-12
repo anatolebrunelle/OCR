@@ -1,0 +1,372 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OCR — Word Search Solver</title>
+<meta name="description" content="An OCR project in C that reads word search grids using a neural network built from scratch and finds the hidden words.">
+
+<meta property="og:title" content="OCR — Word Search Solver">
+<meta property="og:description" content="A word search solver with an OCR system and a neural network written from scratch in C.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/level1.png">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='14' fill='%2312201e'/%3E%3Ctext x='50' y='64' font-family='Georgia,serif' font-size='40' fill='%23c2953c' text-anchor='middle'%3EOCR%3C/text%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<a href="#main" class="skip-link">Skip to content</a>
+<div class="scroll-progress" id="scrollProgress"></div>
+<canvas class="fx-grid" id="fxGrid" aria-hidden="true"></canvas>
+
+<header class="site-nav" id="siteNav">
+  <div class="wrap">
+    <a href="#top" class="brand">OCR<span>.</span>Solver</a>
+    <nav class="nav-links" aria-label="Main navigation">
+      <a href="#about">About</a>
+      <a href="#pipeline">Pipeline</a>
+      <a href="#network">Neural Network</a>
+      <a href="#app">Application</a>
+      <a href="#results">Results</a>
+      <a href="#team">Team</a>
+      <a href="#try">Try it</a>
+    </nav>
+    <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="siteNav" aria-label="Open menu">
+      <span></span>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- hero -->
+  <section class="hero" id="top">
+    <div class="wrap hero-wrap">
+      <p class="hero-eyebrow reveal">OCR Project · EPITA</p>
+      <h1 class="hero-welcome reveal">A Word Search Solver with OCR</h1>
+      <p class="lede hero-lede reveal">Give it a picture of a word search grid, and it does the rest. It straightens the image, cuts it into letters, reads them with a neural network written from scratch in C, and finds the words.</p>
+
+      <div class="hero-ctas reveal">
+       <a href="#pipeline" class="btn btn-primary">See how it works</a>
+        <a href="#try" class="btn btn-ghost">Try the project</a>
+      </div>
+      <div class="hero-links reveal">
+        <a href="#" data-repo>Source code on GitHub</a>
+        <a href="#app">The application</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- About -->
+  <section class="section about" id="about">
+    <div class="wrap">
+      <figure class="about-portrait reveal">
+        <img src="assets/level1.png" alt="Level 1 word search grid with the word list in red on the left" width="720" height="561">
+        <figcaption>
+          <span>Level 1</span>
+          <span>Input image</span>
+        </figcaption>
+      </figure>
+
+      <div class="about-body">
+        <h2 class="section-kicker reveal">About the project</h2>
+        <p class="reveal">The idea is simple: give the program an <strong>image of a word search grid</strong> with its word list, and it tells you where each word is. The result is given as <strong>(x0,y0)(x1,y1)</strong>. Everything is written in <strong>C</strong>. No machine learning libraries were used: the neural network, its training code, and the solver were all built from scratch by the team.</p>
+        <p class="reveal">The program first cleans up the image and finds the grid and word list. It then cuts the letters out, recognizes them, and looks for the words. Each part can be run on its own, or through the desktop application.</p>
+
+        <div class="about-traits reveal">
+          <span class="trait">C99</span>
+          <span class="trait">Neural Network</span>
+          <span class="trait">SDL2</span>
+          <span class="trait">GTK 3</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pipeline -->
+  <section class="section section-alt" id="pipeline">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>From Image to Solution</h2>
+      </div>
+
+      <div class="timeline reveal">
+        <div class="tl-item">
+          <p class="tl-date">Step 1</p>
+          <h3>Image Rotation</h3>
+          <p>If the picture is tilted, you can straighten it with a slider (from −180° to 180°). The preview updates as you move it.</p>
+        </div>
+
+        <div class="tl-item">
+          <p class="tl-date">Step 2</p>
+          <h3>Removing Colors</h3>
+          <p>The image is converted to grayscale and then to black and white, so the letters are easier to detect.</p>
+          <div class="shot-grid">
+            <figure class="shot"><img src="assets/step-gray.png" alt="Grayscale word search grid" loading="lazy"><figcaption>Grayscale</figcaption></figure>
+            <figure class="shot"><img src="assets/step-bw.png" alt="Black and white word search grid" loading="lazy"><figcaption>Black and white</figcaption></figure>
+          </div>
+        </div>
+
+        <div class="tl-item">
+          <p class="tl-date">Step 3</p>
+          <h3>Finding the Grid and Word List</h3>
+          <p>The program finds the grid and the word list, then saves them as separate images: <code>grid.png</code> and one <code>word&lt;n&gt;.png</code> file for each word.</p>
+          <div class="shot-grid">
+            <figure class="shot"><img src="assets/step-split.png" alt="Detected and isolated word search grid" loading="lazy"><figcaption>Isolated grid</figcaption></figure>
+          </div>
+        </div>
+
+        <div class="tl-item">
+          <p class="tl-date">Step 4</p>
+          <h3>Cutting the Grid into Letters</h3>
+          <p>Each letter is saved as a separate image, numbered in reading order with its position. The program also checks the grid size. For example, it can detect a 17 by 17 grid and report missing or extra letters.</p>
+          <div class="shot-grid">
+            <figure class="shot shot-wide"><img src="assets/step-letters.png" alt="The first seventeen letters of the grid, cut into separate images" loading="lazy"><figcaption>The first 17 letters of the grid</figcaption></figure>
+          </div>
+        </div>
+
+        <div class="tl-item">
+          <p class="tl-date">Step 5</p>
+          <h3>Reading the Letters</h3>
+          <p>Each letter is resized to 28×28 pixels and sent to the neural network. The program then rebuilds the grid as text, one row at a time.</p>
+        </div>
+
+        <div class="tl-item is-current">
+          <p class="tl-date">Step 6</p>
+          <h3>Finding the Words</h3>
+          <p>For each word, the solver looks for its first letter and checks all <strong>8 possible directions</strong>. It returns the starting and ending coordinates, or "Not found". The application then draws a red line over each word it finds.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Neural Network -->
+  <section class="section work" id="network">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>The Neural Network</h2>
+      </div>
+
+      <article class="case-study reveal">
+        <div class="case-main">
+          <span class="case-tag">Written from scratch in C</span>
+          <h3>One Hidden Layer, 26 Possible Letters</h3>
+          <p class="case-meta">nn.c · dataset.c · letter_prep.c</p>
+
+          <div class="case-block">
+            <h4>Architecture</h4>
+            <p>The network has 784 inputs (one 28×28 image), 128 hidden neurons using sigmoid, and 26 softmax outputs (A to Z). That's around 104,000 weights in total. Every letter is resized and converted into 784 values between 0 and 1, where 1 represents ink.</p>
+          </div>
+
+          <div class="case-block">
+            <h4>Training</h4>
+            <p>The network uses gradient descent, backpropagation, and cross-entropy loss. Training images are generated from letters in TrueType fonts. Small changes are also applied to them, such as rotation, scaling, shifting, different stroke thicknesses, and noise. 10% of the samples are kept for testing.</p>
+          </div>
+
+          <div class="case-block">
+            <h4>From XOR to Letter Recognition</h4>
+            <p>The first version of the network was made to learn XNOR (<code>xor-demo</code>). The same code was then reused to recognize letters. <code>dataset-gen</code> creates the training data, <code>train</code> trains the network, and <code>predict</code> tests it.</p>
+          </div>
+        </div>
+
+        <aside class="case-aside">
+          <h4>Key Figures</h4>
+          <p class="case-role">784 → 128 → 26<br>≈ 104,000 weights<br>15 epochs by default</p>
+
+          <h4>Key Concepts</h4>
+          <div class="tag-list">
+            <span class="tag">Backpropagation</span>
+            <span class="tag">Cross-Entropy</span>
+            <span class="tag">Sigmoid</span>
+            <span class="tag">Softmax</span>
+            <span class="tag">Data Augmentation</span>
+          </div>
+
+          <p class="case-note">The trained weights are stored in <code>weights.bin</code> and loaded by the application.</p>
+        </aside>
+      </article>
+    </div>
+  </section>
+
+  <!-- Application -->
+  <section class="section section-alt" id="app">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>The Application</h2>
+      </div>
+        <p class="lede reveal">A GTK application was also built to make the project easier to use. It lets users open an image, rotate it, run the solver, and save the result. No need to use the command line.</p>
+
+      <div class="app-shots reveal">
+        <figure class="shot">
+          <img src="assets/app.png" alt="Main application window with the demo panel expanded" loading="lazy">
+          <figcaption>Main window with the demo panel open</figcaption>
+        </figure>
+      </div>
+
+      <div class="project-grid reveal">
+        <div class="project-card">
+          <p class="p-meta">Toolbar</p>
+          <h4>Open, Rotate, Solve</h4>
+          <p><strong>Open Image</strong> loads a picture. The slider lets you rotate it. <strong>Solve Grid</strong> runs the OCR and finds the words. <strong>Save Result</strong> saves the image with the answers highlighted. <strong>Train NN</strong> starts a new training session (15 epochs) using a dataset of your choice.</p>
+        </div>
+        <div class="project-card">
+          <p class="p-meta">Demos Button</p>
+          <h4>Test Each Part Separately</h4>
+          <p>The Demos panel has a button for each part of the project: grayscale, black and white, rotation, splitting, detection, letter segmentation, full OCR, prediction, XOR, dataset generation, training, and solving. Logs appear in a separate window, and processed images are shown in the "After" panel.</p>
+        </div>
+      </div>
+
+      <div class="creator-block reveal">
+        <figure class="shot">
+          <img src="assets/creator.png" alt="Word search creator with settings on the left and a grid preview on the right" loading="lazy">
+          <figcaption>Word search creator</figcaption>
+        </figure>
+        <div>
+          <h3>Make Your Own Grid</h3>
+          <p>The <strong>Create Grid</strong> button lets you make your own word search. You can choose the grid size, enter words (one per line), allow diagonal or backwards words, and highlight the answers. You can save the grid as an image or a text file, then open it directly in the application to test the OCR.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section class="section" id="results">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Results and Limitations</h2>
+      </div>
+
+      <div class="project-grid reveal">
+        <div class="project-card">
+          <p class="p-meta">Level 1</p>
+          <h4>289 out of 289 Letters Correct</h4>
+          <p>On the Level 1 grid (17 × 17), the network correctly reads all 289 letters using the provided weights. That's 100% accuracy. The <code>predict</code> command compares the result with the expected grid.</p>
+        </div>
+        <div class="project-card">
+          <p class="p-meta">New Fonts</p>
+          <h4>Around 93% Accuracy</h4>
+          <p>With the small training dataset (25 fonts), the network gets around 93% accuracy on fonts it hasn't seen before. With a much larger font dataset, validation accuracy reaches around 98.6%.</p>
+        </div>
+      </div>
+
+      <div class="levels reveal">
+        <h3>Three Grid Levels</h3>
+        <div class="shot-grid">
+          <figure class="shot"><img src="assets/level1.png" alt="Level 1 word search grid" loading="lazy"><figcaption>Level 1 — Fully tested</figcaption></figure>
+          <figure class="shot"><img src="assets/level2.png" alt="Level 2 word search grid" loading="lazy"><figcaption>Level 2 — Needs rotation and denoising</figcaption></figure>
+          <figure class="shot"><img src="assets/level3.png" alt="Level 3 word search grid" loading="lazy"><figcaption>Level 3</figcaption></figure>
+        </div>
+      </div>
+
+      <div class="langs-row reveal">
+        <span><strong>Current limitation</strong> — only Level 1 has been fully tested.</span>
+        <span><strong>What could be improved</strong> — reading the word list is less reliable when it uses a different font or color from the grid.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Technologies -->
+  <section class="section section-alt" id="tech">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Technologies</h2>
+      </div>
+
+      <div class="skills-grid reveal">
+        <div class="skill-group">
+          <h3>Language</h3>
+          <span class="skill-desc">Used throughout the project</span>
+          <ul>
+            <li>C (C99)</li>
+            <li>Makefile</li>
+          </ul>
+        </div>
+        <div class="skill-group">
+          <h3>Image Processing</h3>
+          <span class="skill-desc">Image editing and segmentation</span>
+          <ul>
+            <li>SDL2</li>
+            <li>SDL2_image</li>
+            <li>SDL2_ttf</li>
+          </ul>
+        </div>
+        <div class="skill-group">
+          <h3>Interface</h3>
+          <span class="skill-desc">Desktop application</span>
+          <ul>
+            <li>GTK 3</li>
+            <li>Cairo</li>
+          </ul>
+        </div>
+        <div class="skill-group">
+          <h3>Artificial Intelligence</h3>
+          <span class="skill-desc">No external ML libraries</span>
+          <ul>
+            <li>Neural network built from scratch</li>
+            <li>Dataset generation</li>
+            <li>Training and testing</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Team -->
+  <section class="section beyond" id="team">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>The Team</h2>
+      </div>
+
+      <div class="beyond-grid reveal">
+        <div class="beyond-item"><h4>Anatole Brunelle</h4></div>
+        <div class="beyond-item"><h4>Vasile Ionescu</h4></div>
+        <div class="beyond-item"><h4>Lucas Flaceliere</h4></div>
+        <div class="beyond-item"><h4>Nicolas Bellard</h4></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Try it -->
+  <section class="section contact" id="try">
+    <div class="wrap">
+      <p class="section-kicker reveal">Try it</p>
+      <h2 class="reveal">Get it Running in Three Commands.</h2>
+      <p class="lede reveal">On Linux (Debian or Ubuntu), you'll need SDL2, GTK 3, and <code>pkg-config</code>. Then compile the project and launch the application.</p>
+
+      <pre class="code reveal"><code>sudo apt install build-essential pkg-config libsdl2-dev \
+  libsdl2-image-dev libsdl2-ttf-dev libgtk-3-dev
+make
+./app</code></pre>
+
+      <p class="lede reveal">You can also run the whole pipeline from the command line, without opening the application:</p>
+      <pre class="code reveal"><code>./ocr img/level_1_image_1.png out
+./ocr solve tests/grid.txt horizontal</code></pre>
+
+      <div class="contact-ctas reveal">
+        <a href="#" class="btn btn-primary" data-repo>View on GitHub</a>
+        <a href="#top" class="btn btn-ghost">Back to top</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>OCR Project — EPITA</span>
+    <a href="#top">Back to top ↑</a>
+  </div>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
+
