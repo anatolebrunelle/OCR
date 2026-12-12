@@ -130,7 +130,6 @@ static SDL_Surface *make_preview(SDL_Surface *src, int max_side) {
   return small;
 }
 
-
 static void update_rotation(AppState *state) {
   if (!state->preview)
     return;
@@ -167,7 +166,6 @@ static void on_auto_clicked(GtkWidget *button __attribute__((unused)),
   }
   gtk_range_set_value(GTK_RANGE(state->rotation_slider), angle);
 }
-
 
 static void show_error(AppState *state, const char *message) {
   GtkWidget *dialog = gtk_message_dialog_new(
@@ -366,37 +364,128 @@ static void reconstruct_word(const Net *net, int idx,
   }
 }
 
-static int find_grid(const SDL_Surface *s, SDL_Rect *area) {
-  int x1 = s->w, y1 = s->h, x2 = -1, y2 = -1;
-
-  for (int y = 0; y < s->h; y++) {
-    const Uint32 *row =
-        (const Uint32 *)((const Uint8 *)s->pixels + y * s->pitch);
-    for (int x = 0; x < s->w; x++) {
-      Uint8 r, g, b;
-      SDL_GetRGB(row[x], s->format, &r, &g, &b);
-      if (b - r > 40 && b - g > 40) {
-        if (x < x1)
-          x1 = x;
-        if (x > x2)
-          x2 = x;
-        if (y < y1)
-          y1 = y;
-        if (y > y2)
-          y2 = y;
-      }
-    }
-  }
-  if (x2 <= x1 || y2 <= y1)
-    return 0;
-  area->x = x1;
-  area->y = y1;
-  area->w = x2 - x1;
-  area->h = y2 - y1;
-  return 1;
+/* Is this pixel part of the drawing (not background)? */
+static int is_ink(const SDL_Surface *s, int x, int y) {
+  const Uint8 *row = (const Uint8 *)s->pixels + y * s->pitch;
+  Uint8 r, g, b, a;
+  SDL_GetRGBA(((const Uint32 *)row)[x], s->format, &r, &g, &b, &a);
+  return a > 127 && (r + g + b) / 3 < 235;
 }
 
+/* Is there a straight stroke covering 1/4 of the image on line i?
+   vert = 0: row i, vert = 1: column i. */
+static int is_line(const SDL_Surface *s, int i, int vert) {
+  int len = vert ? s->h : s->w;
+  int run = 0;
+  for (int j = 0; j < len; j++) {
+    run = is_ink(s, vert ? i : j, vert ? j : i) ? run + 1 : 0;
+    if (run > len / 4)
+      return 1;
+  }
+  return 0;
+}
 
+/* Area between the first and last grid lines. Returns 0 if none is found. */
+static int find_grid(const SDL_Surface *s, SDL_Rect *area) {
+  int pos[2], size[2];
+
+  for (int vert = 0; vert < 2; vert++) {
+    int n = vert ? s->w : s->h;
+    int first = 0, last = n - 1;
+    while (first < n && !is_line(s, first, vert))
+      first++;
+    while (last > first && !is_line(s, last, vert))
+      last--;
+    if (last <= first)
+      return 0;
+    /* go to the middle of the thick outer lines */
+    int a = first, b = last;
+    while (a + 1 < last && is_line(s, a + 1, vert))
+      a++;
+    while (b - 1 > a && is_line(s, b - 1, vert))
+      b--;
+    pos[vert] = (first + a) / 2;
+    size[vert] = (b + last) / 2 - pos[vert];
+  }
+  area->x = pos[1];
+  area->w = size[1];
+  area->y = pos[0];
+  area->h = size[0];
+  return 1;
+}
+/* Is there any ink in the rectangle (bounds included)? */
+static int has_ink(const SDL_Surface *s, int x0, int y0, int x1, int y1) {
+  for (int y = y0; y <= y1; y++)
+    for (int x = x0; x <= x1; x++)
+      if (is_ink(s, x, y))
+        return 1;
+  return 0;
+}
+
+/* Counts the characters of the text row top..bot and gives the x centre of
+   the first one (fx) and of the last one (lx). */
+static int split_row(const SDL_Surface *s, int top, int bot, int *fx, int *lx) {
+  int n = 0, start = -1;
+
+  for (int x = 0; x <= s->w; x++) {
+    int ink = x < s->w && has_ink(s, x, top, x, bot);
+    if (ink && start < 0) {
+      start = x;
+    } else if (!ink && start >= 0) {
+      *lx = (start + x - 1) / 2;
+      if (n++ == 0)
+        *fx = *lx;
+      start = -1;
+    }
+  }
+  return n;
+}
+
+/* Grid without lines: looks for `rows` consecutive text rows of `cols`
+   characters each, and gives the centres of the first and last cells. */
+static int find_letters(const SDL_Surface *s, int cols, int rows,
+                        SDL_Point *first, SDL_Point *last) {
+  int top = -1, found = 0, sum_f = 0, sum_l = 0;
+
+  for (int y = 0; y <= s->h; y++) {
+    int ink = y < s->h && has_ink(s, 0, y, s->w - 1, y);
+    if (ink && top < 0) {
+      top = y;
+    } else if (!ink && top >= 0) {
+      int fx = 0, lx = 0;
+      if (split_row(s, top, y - 1, &fx, &lx) == cols) {
+        if (found == 0)
+          first->y = (top + y - 1) / 2;
+        last->y = (top + y - 1) / 2;
+        sum_f += fx;
+        sum_l += lx;
+        if (++found == rows) {
+          first->x = sum_f / rows;
+          last->x = sum_l / rows;
+          return 1;
+        }
+      } else {
+        found = sum_f = sum_l = 0;
+      }
+      top = -1;
+    }
+  }
+  return 0;
+}
+
+/* Centres of the first and last cells, with or without grid lines. */
+static int find_cells(const SDL_Surface *s, int cols, int rows,
+                      SDL_Point *first, SDL_Point *last) {
+  SDL_Rect area;
+
+  if (!find_grid(s, &area))
+    return find_letters(s, cols, rows, first, last);
+  first->x = area.x + area.w / (2 * cols);
+  first->y = area.y + area.h / (2 * rows);
+  last->x = area.x + (2 * cols - 1) * area.w / (2 * cols);
+  last->y = area.y + (2 * rows - 1) * area.h / (2 * rows);
+  return 1;
+}
 static void highlight(SDL_Surface *s, int x0, int y0, int x1, int y1, int rad) {
   const Uint8 hr = 0xB1, hg = 0x63, hb = 0xFF; /* #B163FF */
   double dx = x1 - x0;
@@ -426,7 +515,6 @@ static void highlight(SDL_Surface *s, int x0, int y0, int x1, int y1, int rad) {
     }
   }
 }
-
 static SDL_Surface *build_result_surface(const SDL_Surface *base_img,
                                          const Grid *g, const SolvedWord *words,
                                          int n_words) {
@@ -439,21 +527,22 @@ static SDL_Surface *build_result_surface(const SDL_Surface *base_img,
     SDL_FreeSurface(out);
     return NULL;
   }
-  SDL_Rect area;
-  int has_grid = g && g->width > 0 && g->height > 0 && find_grid(out, &area);
 
-  int rad = 0;
-  if (has_grid)
-    rad = MIN(area.w / g->width, area.h / g->height) * 2 / 5;
+  SDL_Point first, last;
+  if (g && g->width > 1 && g->height > 1 &&
+      find_cells(out, g->width, g->height, &first, &last)) {
+    int nx = g->width - 1, ny = g->height - 1; /* steps between end cells */
+    int dx = last.x - first.x, dy = last.y - first.y;
+    int rad = MIN(dx / nx, dy / ny) * 2 / 5;
 
-  for (int i = 0; has_grid && i < n_words; i++) {
-    if (!words[i].found)
-      continue;
-    int px0 = area.x + (2 * words[i].x0 + 1) * area.w / (2 * g->width);
-    int py0 = area.y + (2 * words[i].y0 + 1) * area.h / (2 * g->height);
-    int px1 = area.x + (2 * words[i].x1 + 1) * area.w / (2 * g->width);
-    int py1 = area.y + (2 * words[i].y1 + 1) * area.h / (2 * g->height);
-    highlight(out, px0, py0, px1, py1, rad);
+    for (int i = 0; i < n_words; i++) {
+      if (!words[i].found)
+        continue;
+      highlight(out, first.x + words[i].x0 * dx / nx,
+                first.y + words[i].y0 * dy / ny,
+                first.x + words[i].x1 * dx / nx,
+                first.y + words[i].y1 * dy / ny, rad);
+    }
   }
 
   if (SDL_MUSTLOCK(out))
