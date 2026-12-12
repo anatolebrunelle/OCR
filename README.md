@@ -7,16 +7,18 @@ Dependencies: SDL2, SDL2_image and pkg-config. Build: `make`.
 
 ```sh
 ./ocr img/level_1_image_1.png out
-./ocr img/level_2_image_1.png out --rotate 25
+./ocr img/level_2_image_1.png out --auto
 ./ocr solve tests/grid.txt horizontal
 ```
 
-`./ocr IMAGE OUTDIR [--rotate DEGREES]` chains: manual rotation
-(positive angle = counterclockwise), colour removal, detection of the
-grid and of the word list, then cutting of each letter into an image.
+`./ocr IMAGE OUTDIR [--auto | --rotate DEGREES]` corrects the rotation
+before detecting the grid and the word list. Automatic rotation is the
+default. Use `--rotate DEGREES` to choose the angle manually instead.
+A positive angle is counterclockwise. Each piece is cleaned before its
+letters are extracted.
 Each step is saved in `OUTDIR`:
 
-- `01_rotated.png` (only with `--rotate`), `02_gray.png`, `03_bw.png`
+- `01_rotated.png`, `02_gray.png`, `03_bw.png`, `04_clean.png`
 - `split/` : `grid.png` and one `word<n>.png` per word of the list
 - `grid/letter/` and `words/word<n>/letter/`: one image per letter,
   `letters<n>.png`, numbered in reading order (lines from top to bottom,
@@ -88,17 +90,36 @@ Dependencies: SDL2, SDL2_image and pkg-config.
 make preprocess-demo
 ./preprocess-demo img/level_1_image_1.png gray.png --gray
 ./preprocess-demo img/level_2_image_1.png bw.png --bw
-./preprocess-demo img/level_2_image_1.png rotated.png --rotate -8
-./preprocess-demo img/level_2_image_1.png cleaned.png --rotate -8 --bw
+./preprocess-demo img/level_2_image_1.png rotated.png --auto
+./preprocess-demo img/level_2_image_1.png cleaned.png --auto --clean
+./preprocess-demo img/level_2_image_1.png contrast.png --contrast
+./preprocess-demo img/level_2_image_1.png denoised.png --denoise
+./preprocess-demo img/level_2_image_1.png manual.png --rotate 25 --clean
 ```
 
-The options `--gray`, `--bw` and `--rotate DEGREES` can be combined.
-A positive angle corresponds to a counterclockwise rotation.
+The options `--gray`, `--bw`, `--contrast`, `--denoise`, `--clean`,
+`--auto` and `--rotate DEGREES` run in the order given.
+`--clean` removes isolated noise, stretches the grayscale contrast,
+binarizes the image and cleans small connected components. Long broken
+lines are repaired without thickening the letters.
 The result is saved in PNG format.
 
+The automatic correction searches from -90 to 90 degrees. It aligns text
+lines but does not recognize whether a page is upside down. Manual rotation
+remains available for that case.
+
+In the graphical application, click `Auto rotation` to set the angle,
+or adjust the slider manually. `Solve Grid` cleans the grid and each word
+before letter extraction. Word images are enlarged and given a white
+margin so that the existing character frames do not overlap or get clipped.
+The grid and word list are located on the rotated colour image to preserve
+the existing detector's handling of pale coloured words.
+
 The functions are declared in `include/preprocessing.h`.
-They return a new `SDL_Surface *` to be freed with
+Image functions return a new `SDL_Surface *` to be freed with
 `SDL_FreeSurface`. The input image is not modified.
+`preprocess_find_angle` writes the correction angle and returns 0 on
+success, or -1 on failure.
 
 Build: `make solver`, `make preprocess-demo` or `make split-test`.
 
@@ -220,5 +241,8 @@ and `src/dataset.c`, the normalisation in `include/letter_prep.h` and
 `src/letter_prep.c`. The same normalisation is used for the training set
 and for the real letters.
 
-Known limits: only level 1 is fully checked; level 2 needs the rotation
-and noise removal of the preprocessing to be readable.
+Preprocessing checks on the current repository: level 1 still produces
+289 letters and 288/289 correct predictions, matching the previous version.
+Level 2 is corrected by 25 degrees and produces 56 grid letters and ten
+words with the expected letter counts. The GTK application still needs
+to be checked in an environment with GTK installed.

@@ -10,7 +10,8 @@ static void usage(const char *program)
 {
     fprintf(stderr, "Usage: %s input.png output.png [operations...]\n",
             program);
-    fprintf(stderr, "Operations: --gray --bw --rotate DEGREES\n");
+    fprintf(stderr, "Operations: --gray --bw --contrast --denoise --clean\n");
+    fprintf(stderr, "            --auto --rotate DEGREES\n");
     fprintf(stderr, "Example: %s input.png result.png --rotate 8 --bw\n",
             program);
 }
@@ -36,6 +37,21 @@ int main(int argc, char **argv)
             next = preprocess_grayscale(image);
         else if (strcmp(argv[i], "--bw") == 0)
             next = preprocess_binarize(image);
+        else if (strcmp(argv[i], "--contrast") == 0)
+            next = preprocess_contrast(image);
+        else if (strcmp(argv[i], "--denoise") == 0)
+            next = preprocess_denoise(image);
+        else if (strcmp(argv[i], "--clean") == 0)
+            next = preprocess_clean(image);
+        else if (strcmp(argv[i], "--auto") == 0)
+        {
+            double angle;
+            if (preprocess_find_angle(image, &angle) == 0)
+            {
+                printf("Detected correction: %.1f degrees\n", angle);
+                next = preprocess_rotate(image, angle);
+            }
+        }
         else if (strcmp(argv[i], "--rotate") == 0 && i + 1 < argc)
         {
             char *end;
