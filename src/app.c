@@ -353,38 +353,6 @@ static void reconstruct_word(const Net *net, int idx,
   }
 }
 
-/* Draws a thick line on an RGBA32 SDL_Surface. */
-static void draw_line_rgba(SDL_Surface *s, int x0, int y0, int x1, int y1,
-                           Uint32 color) {
-  int dx = abs(x1 - x0);
-  int sx = x0 < x1 ? 1 : -1;
-  int dy = -abs(y1 - y0);
-  int sy = y0 < y1 ? 1 : -1;
-  int err = dx + dy;
-  Uint8 *pixels = (Uint8 *)s->pixels;
-
-  while (1) {
-    for (int oy = -2; oy <= 2; oy++)
-      for (int ox = -2; ox <= 2; ox++) {
-        int px = x0 + ox;
-        int py = y0 + oy;
-        if (px >= 0 && py >= 0 && px < s->w && py < s->h)
-          ((Uint32 *)(pixels + py * s->pitch))[px] = color;
-      }
-    if (x0 == x1 && y0 == y1)
-      break;
-    int e2 = 2 * err;
-    if (e2 >= dy) {
-      err += dy;
-      x0 += sx;
-    }
-    if (e2 <= dx) {
-      err += dx;
-      y0 += sy;
-    }
-  }
-}
-
 /* Bounding box of the blue grid lines. Returns 0 if none is found. */
 static int find_grid(const SDL_Surface *s, SDL_Rect *area) {
   int x1 = s->w, y1 = s->h, x2 = -1, y2 = -1;
@@ -416,6 +384,40 @@ static int find_grid(const SDL_Surface *s, SDL_Rect *area) {
   return 1;
 }
 
+/* Highlights a capsule (thick segment with round ends) on an RGBA32 surface.
+** Each channel is clamped to the highlight color ("darken" blend): the white
+** background takes the color, black letters stay black, and overlapping
+** words do not get darker. */
+static void highlight(SDL_Surface *s, int x0, int y0, int x1, int y1, int rad) {
+  const Uint8 hr = 0xB1, hg = 0x63, hb = 0xFF; /* #B163FF */
+  double dx = x1 - x0;
+  double dy = y1 - y0;
+  double len = dx * dx + dy * dy; /* squared length of the segment */
+
+  /* bounding box of the capsule, clipped to the image */
+  int left = MAX(MIN(x0, x1) - rad, 0);
+  int right = MIN(MAX(x0, x1) + rad, s->w - 1);
+  int top = MAX(MIN(y0, y1) - rad, 0);
+  int bot = MIN(MAX(y0, y1) + rad, s->h - 1);
+
+  for (int y = top; y <= bot; y++) {
+    Uint32 *row = (Uint32 *)((Uint8 *)s->pixels + y * s->pitch);
+    for (int x = left; x <= right; x++) {
+      /* t: position of the closest point on the segment, from 0 to 1 */
+      double t = len > 0 ? ((x - x0) * dx + (y - y0) * dy) / len : 0;
+      t = CLAMP(t, 0.0, 1.0);
+      double ex = x - (x0 + t * dx);
+      double ey = y - (y0 + t * dy);
+      if (ex * ex + ey * ey > (double)rad * rad)
+        continue;
+
+      Uint8 r, g, b, a;
+      SDL_GetRGBA(row[x], s->format, &r, &g, &b, &a);
+      row[x] = SDL_MapRGBA(s->format, MIN(r, hr), MIN(g, hg), MIN(b, hb), a);
+    }
+  }
+}
+
 /* Builds visual output image highlighting found words on the rotated image.*/
 static SDL_Surface *build_result_surface(const SDL_Surface *base_img,
                                          const Grid *g, const SolvedWord *words,
@@ -429,10 +431,14 @@ static SDL_Surface *build_result_surface(const SDL_Surface *base_img,
     SDL_FreeSurface(out);
     return NULL;
   }
-  Uint32 red = SDL_MapRGBA(out->format, 220, 30, 30, 255);
   SDL_Rect area;
   /* searched before drawing, on the untouched image */
   int has_grid = g && g->width > 0 && g->height > 0 && find_grid(out, &area);
+
+  /* capsule radius: 40% of the smallest cell side */
+  int rad = 0;
+  if (has_grid)
+    rad = MIN(area.w / g->width, area.h / g->height) * 2 / 5;
 
   for (int i = 0; has_grid && i < n_words; i++) {
     if (!words[i].found)
@@ -441,14 +447,13 @@ static SDL_Surface *build_result_surface(const SDL_Surface *base_img,
     int py0 = area.y + (2 * words[i].y0 + 1) * area.h / (2 * g->height);
     int px1 = area.x + (2 * words[i].x1 + 1) * area.w / (2 * g->width);
     int py1 = area.y + (2 * words[i].y1 + 1) * area.h / (2 * g->height);
-    draw_line_rgba(out, px0, py0, px1, py1, red);
+    highlight(out, px0, py0, px1, py1, rad);
   }
 
   if (SDL_MUSTLOCK(out))
     SDL_UnlockSurface(out);
   return out;
 }
-
 static void load_image(AppState *state, const char *path) {
   SDL_Surface *original = IMG_Load(path);
 
