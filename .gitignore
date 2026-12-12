@@ -16,6 +16,9 @@ xor-demo
 app
 letter-demo
 predict
+dataset-gen
+gridgen-demo
+train
 # sorties de detect_char / cut dans le dossier courant
 /to_cut.png
 /letter/
